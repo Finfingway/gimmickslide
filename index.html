@@ -1330,6 +1330,23 @@ function arenaSVG(bgHref){
     '" href="'+(bgHref || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
   /* 背景画像を使うときは補助グリッドを表示しない */
   s += '<g clip-path="url(#'+clipId+')">'+bgImg+(bg ? "" : g)+'</g>';
+  if(bg){
+    /* 外周の目盛り: 南を基準に45度ごとに三角形、その間に8個（5度ごと）の目盛り */
+    var ticks = "";
+    for(var deg=0; deg<360; deg+=5){
+      var ta = (90+deg)*Math.PI/180, tc = Math.cos(ta), ts = Math.sin(ta);
+      if(deg%45===0){
+        /* 三角形は回転させず常に北向きで、円周上の座標に中心を重ねる */
+        var bx = tc*R, by = ts*R;
+        ticks += '<polygon points="'+r2(bx)+','+r2(by-0.65)+' '+r2(bx-0.55)+','+r2(by+0.65)+
+          ' '+r2(bx+0.55)+','+r2(by+0.65)+'" fill="#f0f0f5" opacity="0.92"/>';
+      }else{
+        ticks += '<line x1="'+r2(tc*R)+'" y1="'+r2(ts*R)+'" x2="'+r2(tc*(R-0.55))+
+          '" y2="'+r2(ts*(R-0.55))+'" stroke="#e6e6ee" stroke-width="0.09" opacity="0.8"/>';
+      }
+    }
+    s += ticks;
+  }
   if(deck.arena.waymarks){
     WAYMARKS.forEach(function(w){
       var xy = waymarkXY(w, R);
