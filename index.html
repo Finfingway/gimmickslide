@@ -1116,7 +1116,9 @@ function normalizeDeck(raw){
             waymarkOpacity: raw.arena && isFinite(Number(raw.arena.waymarkOpacity))
               ? clamp(Number(raw.arena.waymarkOpacity),0,1)
               : (raw.arena && raw.arena.waymarks===false ? 0 : 0.88),
-            compass: !raw.arena || raw.arena.compass!==false,
+            compassMode: raw.arena && (raw.arena.compassMode==="en" || raw.arena.compassMode==="jp" || raw.arena.compassMode==="")
+              ? raw.arena.compassMode
+              : (raw.arena && raw.arena.compass===false ? "" : "en"),
             background: raw.arena && ARENA_BACKGROUNDS.indexOf(raw.arena.background)>0
               ? raw.arena.background : "",
             waymarkPos: sanitizeWaymarkPos(raw.arena && raw.arena.waymarkPos) },
@@ -1382,11 +1384,12 @@ function arenaSVG(bgHref, withWaymarks){
     s += ticks;
   }
   if(deck.arena.waymarkOpacity>0 && withWaymarks!==false) s += waymarksSVG();
-  if(deck.arena.compass){
-    var dirs = [["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
-    dirs.forEach(function(d){
+  if(deck.arena.compassMode){
+    var labels = deck.arena.compassMode==="jp" ? ["北","東","南","西"] : ["N","E","S","W"];
+    var dirs = [[labels[0],0,-1],[labels[1],1,0],[labels[2],0,1],[labels[3],-1,0]];
+    dirs.forEach(function(d,i){
       s += '<text x="'+(d[1]*(R+2.6))+'" y="'+(d[2]*(R+2.6))+'" text-anchor="middle" dominant-baseline="central" '+
-        'font-size="2" font-weight="700" fill="'+(d[0]==="N"?"#c9a45c":"#7d87a3")+'">'+d[0]+'</text>';
+        'font-size="2" font-weight="700" fill="'+(i===0?"#c9a45c":"#7d87a3")+'">'+d[0]+'</text>';
     });
   }
   return s;
@@ -1904,7 +1907,8 @@ function renderProps(){
           {value:"top-p6",label:"P6"}]}]}), a.background || a.shape)+
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
-      propRowHTML(P("compass","方角表示","check"), a.compass)+
+      propRowHTML(P("compassMode","方角表示","select",{options:[
+        {value:"",label:"なし"},{value:"en",label:"NWES"},{value:"jp",label:"北西東南"}]}), a.compassMode||"")+
       '</div>'+
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグで位置を編集できます。</p>'+
       (a.waymarkPos && Object.keys(a.waymarkPos).length
@@ -2336,7 +2340,7 @@ function openImageExport(){
 function blankDeck(){
   return normalizeDeck({
     title:"新しいギミック",
-    arena:{shape:"circle",radius:20,waymarkOpacity:0.88,compass:true,background:""},
+    arena:{shape:"circle",radius:20,waymarkOpacity:0.88,compassMode:"en",background:""},
     steps:[{title:"ステップ1",note:"",elements:[]}]
   });
 }
