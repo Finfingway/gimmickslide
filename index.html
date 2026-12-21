@@ -348,7 +348,7 @@ function arrowsOut(r,color,n){
        ' L'+r2(x2-Math.cos(ha+0.5)*0.75)+' '+r2(y2-Math.sin(ha+0.5)*0.75)+' Z" fill="'+color+'"/>';
   } return s;
 }
-/* 頭割り／散開／フレアの三角矢印。細い説明矢印ではなく、太い発光マーカーにする。 */
+/* 頭割り／フレアの三角矢印。細い説明矢印ではなく、太い発光マーカーにする。 */
 function triArrows(r,color,inward,n,scale){
   var s=""; n=n||4; scale=scale||1;
   for(var i=0;i<n;i++){ var a=i/n*Math.PI*2-Math.PI/2;
@@ -366,7 +366,7 @@ function triArrows(r,color,inward,n,scale){
        ' L'+r2(ca*notchR)+' '+r2(sa*notchR)+'" stroke="#fff8dc" stroke-opacity="0.72" stroke-width="0.12" stroke-linecap="round"/>';
   } return s;
 }
-/* 頭割り／散開／フレアの太い山形矢印（ゲームのマーカー矢印） */
+/* 頭割り／フレアの太い山形矢印（ゲームのマーカー矢印） */
 function chevronArrows(r,color,inward,n){
   var s=""; n=n||4;
   for(var i=0;i<n;i++){
@@ -650,37 +650,23 @@ var ELEMENT_TYPES = {
       return s;
     }
   },
-  spread: {
-    label:"散開", category:"ギミック",
-    defaults:{color:"#b45cff", r:2.5},
-    props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
+  flare: {
+    label:"フレア", category:"ギミック",
+    defaults:{r:2.5},
+    props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}) ],
     radius:function(el){return el.r+2.2;},
     draw:function(el){
-      var c=String(el.color||"").toLowerCase();
-      if(c==="#ffffff"||c==="#fff"||c==="#white"||c==="#white"||c==="white"){
-        /* フレア: ストラテジーボードの赤い逆三角＋白い照準リングと外向き小矢印 */
-        var s='<circle r="'+el.r+'" fill="rgba(20,4,6,.5)"/>'+
-          '<circle r="'+el.r+'" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.13"/>'+
-          '<circle r="'+r2(el.r*0.8)+'" fill="none" stroke="#fecdd3" stroke-opacity="0.45" stroke-width="0.06"/>';
-        for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
-          s+=boardArrow(Math.cos(a)*el.r*0.98,Math.sin(a)*el.r*0.98,a,el.r*0.62,el.r*0.5,"#ffffff"); }
-        var w=el.r*0.52;
-        s+='<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#dc2626" fill-opacity="0.4" stroke="#ef4444" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"/>'+
-          '<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#b91c1c" stroke="#fecdd3" stroke-width="0.09" stroke-linejoin="round"/>'+
-          '<path d="M0 '+r2(el.r*0.3)+' L'+r2(w*0.55)+' '+r2(-el.r*0.24)+' L'+r2(-w*0.55)+' '+r2(-el.r*0.24)+' Z" fill="#f87171" fill-opacity="0.85"/>';
-        return s;
-      }
-      /* 散開: 紫の四方三角矢印が外を指す（ストラテジーボード素材風） */
-      var gid="pg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      var s2=radialGradDef(gid,el.color,0.32)+
-        '<circle r="'+el.r+'" fill="url(#'+gid+')"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,38)+'" stroke-opacity="0.95" stroke-width="0.16"/>'+
-        '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#e9d5ff" stroke-opacity="0.45" stroke-width="0.06"/>';
-      for(var j=0;j<4;j++){ var a2=j*Math.PI/2-Math.PI/2;
-        s2+=boardArrow(Math.cos(a2)*el.r*1.02,Math.sin(a2)*el.r*1.02,a2,el.r*0.95,el.r*0.78,el.color); }
-      s2+='<circle r="'+r2(el.r*0.2)+'" fill="'+shade(el.color,30)+'" stroke="rgba(20,0,40,.5)" stroke-width="0.06"/>'+
-        '<circle r="'+r2(el.r*0.09)+'" fill="#ffffff"/>';
-      return s2;
+      /* フレア: ストラテジーボードの赤い逆三角＋白い照準リングと外向き小矢印 */
+      var s='<circle r="'+el.r+'" fill="rgba(20,4,6,.5)"/>'+
+        '<circle r="'+el.r+'" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.13"/>'+
+        '<circle r="'+r2(el.r*0.8)+'" fill="none" stroke="#fecdd3" stroke-opacity="0.45" stroke-width="0.06"/>';
+      for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
+        s+=boardArrow(Math.cos(a)*el.r*0.98,Math.sin(a)*el.r*0.98,a,el.r*0.62,el.r*0.5,"#ffffff"); }
+      var w=el.r*0.52;
+      s+='<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#dc2626" fill-opacity="0.4" stroke="#ef4444" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"/>'+
+        '<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#b91c1c" stroke="#fecdd3" stroke-width="0.09" stroke-linejoin="round"/>'+
+        '<path d="M0 '+r2(el.r*0.3)+' L'+r2(w*0.55)+' '+r2(-el.r*0.24)+' L'+r2(-w*0.55)+' '+r2(-el.r*0.24)+' Z" fill="#f87171" fill-opacity="0.85"/>';
+      return s;
     }
   },
   tower: {
@@ -881,8 +867,7 @@ var PALETTE = [
   {type:"aoe_half", label:"半面AOE"},
   {type:"aoe_ring", label:"距離減衰"},
   {type:"stack", label:"頭割り"},
-  {type:"spread", label:"散開"},
-  {type:"spread", label:"フレア", preset:{color:"#ffffff"}},
+  {type:"flare", label:"フレア"},
   {type:"tower", label:"塔"},
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
@@ -927,6 +912,10 @@ function findEl(id){ var els=curStep().elements;
   for(var i=0;i<els.length;i++) if(els[i].id===id) return els[i]; return null; }
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 
+function isFlareColor(c){
+  c=String(c||"").toLowerCase();
+  return c==="#ffffff"||c==="#fff"||c==="white";
+}
 function normalizeDeck(raw){
   if(!raw || typeof raw!=="object") throw new Error("JSONの形式が違います");
   var d = {
@@ -938,6 +927,8 @@ function normalizeDeck(raw){
             compass: !raw.arena || raw.arena.compass!==false },
     customElements: Array.isArray(raw.customElements) ? raw.customElements.map(function(c){
       if(c && c.type==="marker_num") c=Object.assign({},c,{type:"marker_attack"});
+      if(c && c.type==="spread" && c.props && isFlareColor(c.props.color))
+        c=Object.assign({},c,{type:"flare"});
       return c;
     }).filter(function(c){
       return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
@@ -949,6 +940,7 @@ function normalizeDeck(raw){
                  note: typeof s.note==="string"?s.note:"", elements:[] };
     (Array.isArray(s.elements)?s.elements:[]).forEach(function(e){
       if(e && e.type==="marker_num") e=Object.assign({},e,{type:"marker_attack"});
+      if(e && e.type==="spread" && isFlareColor(e.color)) e=Object.assign({},e,{type:"flare"});
       if(!e || !ELEMENT_TYPES[e.type]) return;
       var el = makeElement(e.type, null, Number(e.x)||0, Number(e.y)||0);
       for(var k in e){ if(k!=="id" && k!=="type") el[k]=e[k]; }
@@ -1677,7 +1669,7 @@ function init(){
       'aoe_circle{r} aoe_fan{r,angle} aoe_line{length,width}\n'+
       'aoe_donut{rOuter,rInner} aoe_cross{length,width}\n'+
       'aoe_half{width,depth} aoe_ring{r}  ※AOE共通: color,opacity\n'+
-      'stack{r} spread{r} tower{r,count} gaze{r}\n'+
+      'stack{r} flare{r} tower{r,count} gaze{r}\n'+
       'knockback{length} move_arrow{length,width}\n'+
       'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
       'waymark{mark} marker_attack{num:1-5} marker_bind{num:1-3}\n'+
