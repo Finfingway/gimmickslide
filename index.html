@@ -602,12 +602,48 @@ var ELEMENT_TYPES = {
     label:"フレア", category:"ギミック",
     defaults:{r:2.5},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}) ],
-    radius:function(el){return el.r+2.2;},
+    radius:function(el){return el.r*1.95;},
     draw:function(el){
-      /* フレア: 白い矢印が外向きに開く（ゲームのフレアマーカー） */
-      var s='<circle r="'+el.r+'" fill="rgba(20,20,24,.35)"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="rgba(245,245,245,.85)" stroke-width="0.14"/>';
-      s+=chevronRing(el.r*1.05, "#f2f2f2", false, 4, el.r*0.6, el.r*0.52);
+      /* フレア: 中央の赤いコア＋白い照準ブラケット、分割リング、
+         白い山形矢印3個の逆三角配置（確定デザイン flare-v3.svg の比率を半径にスケール）。
+         el.r は分割リングの半径で、矢印はその外側へ伸びる */
+      var R=el.r;
+      var gid="fl"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs>'+
+        '<radialGradient id="'+gid+'c" cx="0.5" cy="0.5" r="0.5">'+
+        '<stop offset="0" stop-color="#ff5a4d" stop-opacity="0.9"/>'+
+        '<stop offset="0.55" stop-color="#d93a30" stop-opacity="0.45"/>'+
+        '<stop offset="1" stop-color="#d93a30" stop-opacity="0"/></radialGradient>'+
+        '<linearGradient id="'+gid+'w" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="#ffffff"/>'+
+        '<stop offset="0.6" stop-color="#e8f2fb"/>'+
+        '<stop offset="1" stop-color="#b9d4ea"/></linearGradient></defs>';
+      /* 白い山形矢印3個: 下・左上・右上（逆三角、120度間隔）で外向き */
+      var hw=R*0.467, inner=R, mid=R*1.6, side=R*1.333, tip=R*1.933;
+      var d='M'+r2(-hw)+' '+r2(-inner)+' L0 '+r2(-mid)+' L'+r2(hw)+' '+r2(-inner)+
+            ' L'+r2(hw)+' '+r2(-side)+' L0 '+r2(-tip)+' L'+r2(-hw)+' '+r2(-side)+' Z';
+      [180,300,60].forEach(function(a){
+        s+='<path class="flare-arrow" d="'+d+'" fill="url(#'+gid+'w)" stroke="#5a6b7a"'+
+           ' stroke-width="'+r2(R*0.015)+'" transform="rotate('+a+')"/>';
+      });
+      /* 分割リング: 暗い太い弧セグメント＋薄い円線 */
+      [[-90,-45],[-17,17],[45,90],[135,163],[197,225]].forEach(function(seg){
+        var a1=seg[0]*Math.PI/180, a2=seg[1]*Math.PI/180;
+        s+='<path d="M'+r2(Math.cos(a1)*R)+' '+r2(Math.sin(a1)*R)+
+           ' A'+r2(R)+' '+r2(R)+' 0 0 1 '+r2(Math.cos(a2)*R)+' '+r2(Math.sin(a2)*R)+
+           '" fill="none" stroke="#2c2c30" stroke-width="'+r2(R*0.106)+'"/>';
+      });
+      s+='<circle r="'+r2(R)+'" fill="none" stroke="#4a4a50" stroke-opacity="0.6"'+
+         ' stroke-width="'+r2(R*0.015)+'"/>';
+      /* 中央の赤いコア＋白い照準ブラケット＋中心の白点 */
+      s+='<circle r="'+r2(R*0.697)+'" fill="url(#'+gid+'c)"/>';
+      var b1=R*0.288, b2=R*0.197, b3=R*0.091;
+      s+='<g fill="none" stroke="#ffffff" stroke-width="'+r2(R*0.053)+'">'+
+         '<path d="M'+r2(-b1)+' '+r2(-b3)+' L'+r2(-b1)+' '+r2(-b2)+' L'+r2(-b3)+' '+r2(-b2)+'"/>'+
+         '<path d="M'+r2(b3)+' '+r2(-b2)+' L'+r2(b1)+' '+r2(-b2)+' L'+r2(b1)+' '+r2(-b3)+'"/>'+
+         '<path d="M'+r2(b1)+' '+r2(b3)+' L'+r2(b1)+' '+r2(b2)+' L'+r2(b3)+' '+r2(b2)+'"/>'+
+         '<path d="M'+r2(-b3)+' '+r2(b2)+' L'+r2(-b1)+' '+r2(b2)+' L'+r2(-b1)+' '+r2(b3)+'"/></g>'+
+         '<circle r="'+r2(R*0.053)+'" fill="#ffffff"/>';
       return s;
     }
   },
