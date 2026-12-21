@@ -343,6 +343,8 @@ function mixHex(a,b,t){
   return "#"+out.toString(16).padStart(6,"0");
 }
 var gradSeq=0;
+/* フィールド背景画像（arena/ 配下のWebP。出典: kotarou3/ffxiv-arena-images） */
+var ARENA_BACKGROUNDS = ["", "top-p1", "top-p3", "top-p4", "top-p5", "top-p6"];
 /* AOE予兆: フラットな半透明の面＋1本のくっきりした縁線だけ。
    グラデーションや発光の重ね描きを使わないので、拡大してもぼやけない */
 function aoeShape(d,el,evenOdd){
@@ -1091,7 +1093,9 @@ function normalizeDeck(raw){
     arena:{ shape: raw.arena && raw.arena.shape==="square" ? "square" : "circle",
             radius: clamp(Number(raw.arena && raw.arena.radius)||20, 8, 24),
             waymarks: !raw.arena || raw.arena.waymarks!==false,
-            compass: !raw.arena || raw.arena.compass!==false },
+            compass: !raw.arena || raw.arena.compass!==false,
+            background: raw.arena && ARENA_BACKGROUNDS.indexOf(raw.arena.background)>0
+              ? raw.arena.background : "" },
     customElements: Array.isArray(raw.customElements) ? raw.customElements.map(function(c){
       if(c && c.type==="marker_num") c=Object.assign({},c,{type:"marker_attack"});
       if(c && c.type==="spread" && c.props && isFlareColor(c.props.color))
@@ -1284,7 +1288,7 @@ var WAYMARKS = [
   {mark:"1", color:"#c25e58", ang:-45}, {mark:"2", color:"#c9a94e", ang:45},
   {mark:"3", color:"#5b84b8", ang:135}, {mark:"4", color:"#9278b8", ang:-135}
 ];
-function arenaSVG(){
+function arenaSVG(bgHref){
   var R = deck.arena.radius, s = "";
   var shape = deck.arena.shape==="square"
     ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"'
@@ -1303,7 +1307,10 @@ function arenaSVG(){
   s += '<clipPath id="'+clipId+'">'+(deck.arena.shape==="square"
       ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"/>'
       : '<circle r="'+R+'"/>')+'</clipPath>';
-  s += '<g clip-path="url(#'+clipId+')">'+g+'</g>';
+  var bg = deck.arena.background;
+  var bgImg = bg ? '<image x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+
+    '" href="'+(bgHref || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
+  s += '<g clip-path="url(#'+clipId+')">'+bgImg+g+'</g>';
   if(deck.arena.waymarks){
     WAYMARKS.forEach(function(w){
       var a = w.ang*Math.PI/180, rr = R-2.2;
@@ -1385,6 +1392,18 @@ function selectionSVG(){
        handleHit("delete",-rad*0.72,-rad*0.72);
   return s+"</g>";
 }
+/* レイヤー優先度: ユニット > マーカー > ギミック > AOE（高い方が前面）。
+   同じカテゴリ内では追加順を保つ。ペン書きは最前面 */
+var LAYER_RANK = {"AOE":0, "ギミック":1, "マーカー":2, "ユニット":3, "ツール":4};
+function sortedElements(elements){
+  return elements.map(function(el,i){ return {el:el, i:i}; })
+    .sort(function(a,b){
+      var ra=LAYER_RANK[(ELEMENT_TYPES[a.el.type]||{}).category]||0;
+      var rb=LAYER_RANK[(ELEMENT_TYPES[b.el.type]||{}).category]||0;
+      return ra-rb || a.i-b.i;
+    })
+    .map(function(x){ return x.el; });
+}
 function renderStage(){
   var step = curStep();
   var R = deck.arena.radius;
@@ -1392,11 +1411,7 @@ function renderStage(){
   var stage = $("#stage");
   stage.setAttribute("viewBox", (-vb)+" "+(-vb)+" "+(vb*2)+" "+(vb*2));
   var s = arenaSVG();
-  /* ペンモードではペン書きを最前面に描き、他の要素は触れないようにする */
-  var els = penMode
-    ? step.elements.filter(function(el){ return el.type!=="pen"; })
-        .concat(step.elements.filter(function(el){ return el.type==="pen"; }))
-    : step.elements;
+  var els = sortedElements(step.elements);
   els.forEach(function(el){ s += elementSVG(el, !playing && !penMode); });
   s += selectionSVG();
   stage.innerHTML = s;
@@ -1412,7 +1427,7 @@ function thumbSVG(step){
   s += deck.arena.shape==="square"
     ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>'
     : '<circle r="'+R+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>';
-  step.elements.forEach(function(el){ s += elementSVG(el,false); });
+  sortedElements(step.elements).forEach(function(el){ s += elementSVG(el,false); });
   return s+"</svg>";
 }
 function renderSteps(){
@@ -1745,13 +1760,18 @@ function renderProps(){
       '<div class="panel-h">フィールド設定</div><div class="arena-ctl">'+
       propRowHTML(P("shape","形状","select",{options:[{value:"circle",label:"円形"},{value:"square",label:"四角"}]}), a.shape)+
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
+      propRowHTML(P("background","背景","select",{options:[
+        {value:"",label:"なし"},{value:"top-p1",label:"絶オメガ P1・P2"},
+        {value:"top-p3",label:"絶オメガ P3"},{value:"top-p4",label:"絶オメガ P4"},
+        {value:"top-p5",label:"絶オメガ P5"},{value:"top-p6",label:"絶オメガ P6"}]}), a.background||"")+
       propRowHTML(P("waymarks","マーカー表示","check"), a.waymarks)+
       propRowHTML(P("compass","方角表示","check"), a.compass)+
       '</div>'+
       '<div class="panel-h">要素の編集</div>'+
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
-    bindPropInputs(box, function(){ return deck.arena; }, function(){
+    bindPropInputs(box, function(){ return deck.arena; }, function(key, v){
+      if(key==="background" && v){ deck.arena.shape="circle"; deck.arena.radius=20; renderProps(); }
       syncArenaBtns(); renderStage(); renderSteps();
     });
     return;
@@ -2023,7 +2043,7 @@ function wrapNoteLines(text, maxUnits){
   while(lines.length && lines[lines.length-1]==="") lines.pop();
   return lines.slice(0, 12);
 }
-function stepImageSVG(step, idx){
+function stepImageSVG(step, idx, bgHref){
   var W = 1200, arenaSize = 1120, headerH = 118;
   var noteLines = wrapNoteLines(step.note, 34);
   var noteH = noteLines.length ? noteLines.length*42 + 34 : 18;
@@ -2038,8 +2058,8 @@ function stepImageSVG(step, idx){
   s += '<text x="48" y="96" font-size="44" font-weight="700" fill="#e8eaf2">'+esc(title)+'</text>';
   s += '<svg x="40" y="'+headerH+'" width="'+arenaSize+'" height="'+arenaSize+
     '" viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'">';
-  s += arenaSVG();
-  step.elements.forEach(function(el){ s += elementSVG(el,false); });
+  s += arenaSVG(bgHref);
+  sortedElements(step.elements).forEach(function(el){ s += elementSVG(el,false); });
   s += '</svg>';
   noteLines.forEach(function(line,i){
     s += '<text x="48" y="'+(headerH+arenaSize+48+i*42)+
@@ -2081,8 +2101,9 @@ function openImageExport(){
     list.innerHTML = "<p>生成中…</p>";
     var base = (deck.title||"gimmickslide").replace(/[\\/:*?"<>|]/g,"_");
     var done = 0, html = "";
+    function run(bgHref){
     indices.forEach(function(idx){
-      svgToPngDataUrl(stepImageSVG(deck.steps[idx], idx), function(dataUrl){
+      svgToPngDataUrl(stepImageSVG(deck.steps[idx], idx, bgHref), function(dataUrl){
         done++;
         if(dataUrl){
           var name = base + "-step" + (idx+1) + ".png";
@@ -2095,6 +2116,22 @@ function openImageExport(){
         if(done === indices.length) list.innerHTML = html;
       });
     });
+    }
+    /* 背景画像は外部参照のままだとSVG→PNG変換で読めないため、data URL化して埋め込む */
+    var bg = deck.arena.background;
+    if(bg && window.fetch){
+      fetch("arena/"+bg+".webp").then(function(r){
+        if(!r.ok) throw new Error("bg fetch failed");
+        return r.blob();
+      }).then(function(blob){
+        var fr = new FileReader();
+        fr.onload = function(){ run(fr.result); };
+        fr.onerror = function(){ run(null); };
+        fr.readAsDataURL(blob);
+      }).catch(function(){ run(null); });
+    }else{
+      run(null);
+    }
   }
   $("#btnImgOne").addEventListener("click", function(){ generate([stepIdx]); });
   $("#btnImgAll").addEventListener("click", function(){
@@ -2106,7 +2143,7 @@ function openImageExport(){
 function blankDeck(){
   return normalizeDeck({
     title:"新しいギミック",
-    arena:{shape:"circle",radius:20,waymarks:true,compass:true},
+    arena:{shape:"circle",radius:20,waymarks:true,compass:true,background:""},
     steps:[{title:"ステップ1",note:"",elements:[]}]
   });
 }
