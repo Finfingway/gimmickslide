@@ -343,27 +343,12 @@ function mixHex(a,b,t){
   return "#"+out.toString(16).padStart(6,"0");
 }
 var gradSeq=0;
-function radialGradDef(id,c,op){
-  /* 中心は深く、縁に向かって明るく濃くなる予兆の質感 */
-  return '<defs><radialGradient id="'+id+'" cx="50%" cy="50%" r="50%">'+
-    '<stop offset="0%" stop-color="'+shade(c,-34)+'" stop-opacity="'+r2(op*0.6)+'"/>'+
-    '<stop offset="62%" stop-color="'+c+'" stop-opacity="'+r2(op*0.8)+'"/>'+
-    '<stop offset="88%" stop-color="'+shade(c,34)+'" stop-opacity="'+r2(op*0.95)+'"/>'+
-    '<stop offset="100%" stop-color="'+shade(c,72)+'" stop-opacity="'+r2(Math.min(1,op*1.05))+'"/>'+
-    '</radialGradient></defs>';
-}
-/* FF14の予兆: オレンジ半透明の面＋明るい縁。静止画として質感を寄せる。
-   参考: ゲーム内表示とRaidPlan等の図解表現 */
+/* AOE予兆: フラットな半透明の面＋1本のくっきりした縁線だけ。
+   グラデーションや発光の重ね描きを使わないので、拡大してもぼやけない */
 function aoeShape(d,el,evenOdd){
   var c=el.color||"#ff7a00", op=aoeOpacity(el), rule=evenOdd?' fill-rule="evenodd"':'';
-  var gid="ag"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-  return radialGradDef(gid,c,op)+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.1" stroke-width="1.5" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.16" stroke-width="0.85" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="url(#'+gid+')" stroke="none"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,78)+'" stroke-opacity="0.34" stroke-width="0.52" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,58)+'" stroke-opacity="0.96" stroke-width="0.2" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="#fff6d8" stroke-opacity="0.78" stroke-width="0.065" stroke-linejoin="round"/>';
+  return '<path d="'+d+'"'+rule+' fill="'+c+'" fill-opacity="'+r2(op)+
+    '" stroke="'+shade(c,46)+'" stroke-opacity="0.95" stroke-width="0.12" stroke-linejoin="round"/>';
 }
 function circlePath(r){ return 'M'+r2(-r)+' 0 a'+r+' '+r+' 0 1 0 '+r2(r*2)+' 0 a'+r+' '+r+' 0 1 0 '+r2(-r*2)+' 0'; }
 function rectPath(x,y,w,h){ return 'M'+r2(x)+' '+r2(y)+' H'+r2(x+w)+' V'+r2(y+h)+' H'+r2(x)+' Z'; }
@@ -579,28 +564,16 @@ var ELEMENT_TYPES = {
     radius:function(el){return el.r;},
     draw:function(el){
       /* 距離減衰: 外側のオレンジの太いリング＋内側の黄色い分割リング4本＋中心コア。
-         真上視点のアイコニックな表現（確定デザイン falloff-v5.svg の比率を半径にスケール）。
-         色プロパティは内側の黄色（分割リング・内円・コア）に追従し、外リングはオレンジ固定。
-         中心コアは拡大しても大きくなり過ぎないよう半径1mで頭打ちにする */
+         グラデーションを使わないフラット描画で、拡大してもぼやけない。
+         色プロパティは内側の黄色に追従し、外リングはオレンジ固定。
+         真ん中の大きさは拡大しても変わらない */
       var R=el.r, c=el.color||"#f5b81e", op=el.opacity!=null?el.opacity:0.95;
-      var gid="fo"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      var s='<defs>'+
-        '<radialGradient id="'+gid+'o" cx="0.5" cy="0.5" r="0.5">'+
-        '<stop offset="0.72" stop-color="#ff7a00" stop-opacity="0"/>'+
-        '<stop offset="0.88" stop-color="#ff7a00" stop-opacity="0.25"/>'+
-        '<stop offset="0.97" stop-color="#ff8c1a" stop-opacity="0.85"/>'+
-        '<stop offset="1" stop-color="#ffa040" stop-opacity="0.95"/></radialGradient>'+
-        '<radialGradient id="'+gid+'c" cx="0.5" cy="0.5" r="0.5">'+
-        '<stop offset="0" stop-color="'+mixHex(c,"#ffffff",0.28)+'"/>'+
-        '<stop offset="0.7" stop-color="'+c+'"/>'+
-        '<stop offset="1" stop-color="'+mixHex(c,"#b97a00",0.35)+'" stop-opacity="0.85"/></radialGradient></defs>';
-      s+='<g opacity="'+r2(op)+'">';
-      /* 外側のオレンジリング（内側へ薄くフェード）＋細い縁線 */
-      s+='<circle r="'+r2(R)+'" fill="url(#'+gid+'o)"/>'+
-         '<circle r="'+r2(R)+'" fill="none" stroke="#ff8c1a" stroke-opacity="0.8" stroke-width="'+
-         r2(clamp(R*0.011,0.04,0.09))+'"/>';
-      /* 内側の黄色い分割リング4本・等間隔（斜め方向に弧、上下左右に切れ目） */
-      var segR=R*0.45, segW=clamp(R*0.05,0.08,0.4);
+      var bandW=clamp(R*0.11,0.2,0.8);
+      var s='<g opacity="'+r2(op)+'">';
+      s+='<circle r="'+r2(R-bandW/2)+'" fill="none" stroke="#ff8c1a" stroke-width="'+r2(bandW)+'"/>';
+      /* 真ん中（分割リング・内円・コア）は半径6mのときの大きさで固定し、
+         外リングだけが拡大する。半径が小さいときだけ収まるよう縮める */
+      var k=Math.min(1,R/6), segR=2.7*k, segW=0.3*k;
       s+='<g fill="none" stroke="'+c+'" stroke-width="'+r2(segW)+'">';
       for(var i=0;i<4;i++){
         var a0=(18+i*90)*Math.PI/180, a1=(72+i*90)*Math.PI/180;
@@ -609,12 +582,10 @@ var ELEMENT_TYPES = {
            r2(Math.cos(a1)*segR)+' '+r2(Math.sin(a1)*segR)+'"/>';
       }
       s+='</g>';
-      /* 薄い内円線 */
-      s+='<circle r="'+r2(R*0.397)+'" fill="none" stroke="'+c+'" stroke-opacity="0.75" stroke-width="'+
-         r2(clamp(R*0.01,0.035,0.08))+'"/>';
-      /* 中心コア（半径に比例、ただし1mで頭打ち） */
-      var coreR=Math.min(R*0.153,1);
-      s+='<circle r="'+r2(coreR)+'" fill="url(#'+gid+'c)"/>';
+      s+='<circle r="'+r2(2.38*k)+'" fill="none" stroke="'+c+'" stroke-opacity="0.75" stroke-width="'+
+         r2(0.08*k)+'"/>';
+      var coreR=0.92*k;
+      s+='<circle r="'+r2(coreR)+'" fill="'+c+'"/>';
       s+='</g>';
       return s;
     }
