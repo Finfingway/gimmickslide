@@ -6,10 +6,6 @@ https://finfingway.github.io/gimmickslide/
 
 使い方はツール右上の「使い方」ボタンから確認できます。
 
-## クレジット
-
-フィールド背景画像（絶オメガ検証戦）は [kotarou3/ffxiv-arena-images](https://github.com/kotarou3/ffxiv-arena-images) の画像を縮小・WebP変換して使用しています。
-
 ## ライセンス
 
 MIT License（[LICENSE](LICENSE) を参照）
