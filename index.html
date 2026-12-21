@@ -689,8 +689,8 @@ var ELEMENT_TYPES = {
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
             P("count","必要人数","select",{options:[1,2,3,4].map(function(n){return{value:n,label:n+"人用"};})}), P_COLOR ],
     radius:function(el){return el.r+0.5;},
-    draw:function(el){
-      /* 塔: 地面の円形パッドから一本の光柱が立ち、必要人数分の光球が上部に浮かぶ */
+    draw:function(el,opts){
+      /* 塔: 地面の円形パッドから一本の光柱が立つ。必要人数は右上のバッジで示す（画像自体は人数で変えない） */
       var count=clamp(Math.round(Number(el.count)||1),1,4);
       var gid="tg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
       var s=radialGradDef(gid,el.color,0.44)+
@@ -706,12 +706,13 @@ var ELEMENT_TYPES = {
         '<line x1="0" y1="0" x2="0" y2="'+r2(-ph*0.96)+'" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.14" stroke-linecap="round"/>'+
         '<ellipse cx="0" cy="'+r2(-ph)+'" rx="'+r2(pw*0.66)+'" ry="'+r2(pw*0.26)+'" fill="#ffffff" fill-opacity="0.92"/>'+
         '<ellipse cx="0" cy="0" rx="'+pw+'" ry="'+r2(pw*0.38)+'" fill="'+el.color+'" fill-opacity="0.6" stroke="#ffffff" stroke-width="0.06" stroke-opacity="0.8"/>';
-      /* 人数分の光球 */
-      for(var i=0;i<count;i++){
-        var a=(count===1?-Math.PI/2:-Math.PI/2+(i-(count-1)/2)*0.85);
-        var ox=Math.cos(a)*el.r*0.78, oy=-ph*0.72+Math.sin(a)*el.r*0.3;
-        s+='<circle cx="'+r2(ox)+'" cy="'+r2(oy)+'" r="0.34" fill="'+el.color+'" fill-opacity="0.3"/>'+
-           '<circle cx="'+r2(ox)+'" cy="'+r2(oy)+'" r="0.21" fill="#fff7d6" stroke="'+shade(el.color,10)+'" stroke-width="0.06"/>';
+      /* 右上の人数バッジ（パレットアイコンでは出さない） */
+      if(!opts || !opts.icon){
+        var br=clamp(el.r*0.28,0.45,0.8), bx=el.r*0.82, by=-el.r*0.82;
+        s+='<g class="tower-count"><circle cx="'+r2(bx)+'" cy="'+r2(by)+'" r="'+r2(br)+
+           '" fill="rgba(10,12,20,.92)" stroke="'+shade(el.color,24)+'" stroke-width="0.09"/>'+
+           '<text x="'+r2(bx)+'" y="'+r2(by)+'" text-anchor="middle" dominant-baseline="central"'+
+           ' font-size="'+r2(br*1.2)+'" font-weight="700" fill="#ffffff">'+count+'</text></g>';
       }
       return s;
     }
@@ -882,10 +883,7 @@ var PALETTE = [
   {type:"stack", label:"頭割り"},
   {type:"spread", label:"散開"},
   {type:"spread", label:"フレア", preset:{color:"#ffffff"}},
-  {type:"tower", label:"塔（1人）", preset:{count:1}},
-  {type:"tower", label:"塔（2人）", preset:{count:2}},
-  {type:"tower", label:"塔（3人）", preset:{count:3}},
-  {type:"tower", label:"塔（4人）", preset:{count:4}},
+  {type:"tower", label:"塔"},
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
   {type:"move_arrow", label:"移動矢印"},
@@ -1189,7 +1187,7 @@ function paletteIcon(type, preset){
   /* 大きいAOEはアイコン用に縮小して収める */
   var vb = Math.min(rad+1.2, 9);
   return '<svg viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'" aria-hidden="true">'+
-    def.draw(el)+'</svg>';
+    def.draw(el,{icon:true})+'</svg>';
 }
 function renderPalette(){
   var pal = $("#palette");
