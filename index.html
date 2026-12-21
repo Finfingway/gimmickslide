@@ -10,9 +10,9 @@
 <style>
 :root{
   color-scheme: dark;
-  --bg:#14161c; --panel:#1c1f28; --panel2:#232733; --line:#313748;
-  --text:#e8eaf2; --sub:#9aa3b8; --accent:#e8b34b; --accent2:#4b8fe8;
-  --danger:#e85d5d; --ok:#57c98a;
+  --bg:#17191f; --panel:#1e2129; --panel2:#242833; --line:#333947;
+  --text:#dde1ea; --sub:#98a0b2; --accent:#c9a45c; --accent2:#6f8fb8;
+  --danger:#c96a6a; --ok:#6fae86;
   --radius:10px;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
@@ -26,7 +26,7 @@ body{
 button{font-family:inherit; cursor:pointer}
 input,select,textarea{font-family:inherit; color:var(--text)}
 ::-webkit-scrollbar{width:9px;height:9px}
-::-webkit-scrollbar-thumb{background:#39415a;border-radius:5px}
+::-webkit-scrollbar-thumb{background:#3a4152;border-radius:5px}
 ::-webkit-scrollbar-track{background:transparent}
 
 /* ---------- toolbar ---------- */
@@ -45,10 +45,10 @@ input,select,textarea{font-family:inherit; color:var(--text)}
   border-radius:8px; padding:7px 12px; font-size:13px; font-weight:500; min-height:36px;
   display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
 }
-.btn:hover{border-color:#4a5578; background:#2a3042}
+.btn:hover{border-color:#49536b; background:#2a2f3c}
 .btn:disabled{opacity:.38; cursor:default}
 .btn.primary{background:var(--accent); border-color:var(--accent); color:#231a05; font-weight:700}
-.btn.primary:hover{background:#f2c266}
+.btn.primary:hover{background:#d3b16d}
 .btn.on{border-color:var(--accent); color:var(--accent)}
 .btn.danger:hover{border-color:var(--danger); color:var(--danger)}
 #saveState{color:var(--sub); font-size:12px; margin-left:auto; white-space:nowrap}
@@ -78,8 +78,7 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 .pal-hint{color:var(--sub); font-size:11px; line-height:1.5; margin:10px 2px 0}
 
 /* ---------- stage ---------- */
-#stageWrap{display:flex; flex-direction:column; min-width:0; min-height:0; background:
-  radial-gradient(120% 120% at 50% 0%, #1a1e2a 0%, var(--bg) 70%)}
+#stageWrap{display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--bg)}
 #stageBox{flex:1; display:flex; align-items:center; justify-content:center; min-height:0; padding:10px}
 #stage{width:min(100%, calc(100dvh - 300px)); max-width:860px; aspect-ratio:1; touch-action:none; user-select:none}
 #stage .el{cursor:grab}
@@ -92,7 +91,7 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 }
 #stepTitle:hover,#stepTitle:focus{border-bottom-color:var(--line); outline:none}
 #stepNote{
-  width:100%; background:transparent; border:none; resize:none; color:#c9cede;
+  width:100%; background:transparent; border:none; resize:none; color:#c2c8d6;
   font-size:14px; line-height:1.65; padding:2px; min-height:44px;
 }
 #stepNote:focus{outline:1px dashed var(--line); border-radius:6px}
@@ -130,7 +129,7 @@ input,select,textarea{font-family:inherit; color:var(--text)}
   border-radius:10px; padding:5px; cursor:pointer; position:relative; text-align:left; color:var(--text);
 }
 .step-card.active{border-color:var(--accent)}
-.step-card svg{width:100%; height:62px; display:block; border-radius:6px; background:#10131b; pointer-events:none}
+.step-card svg{width:100%; height:62px; display:block; border-radius:6px; background:#14171f; pointer-events:none}
 .step-card .st{font-size:11px; font-weight:700; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .step-card .sn{position:absolute; top:8px; left:8px; background:rgba(10,12,18,.78); color:#fff;
   font-size:11px; font-weight:900; border-radius:6px; padding:1px 6px; pointer-events:none}
@@ -158,14 +157,14 @@ body.playing .edit-only{display:none !important}
   max-width:640px; width:100%; max-height:86dvh; overflow-y:auto; padding:20px 22px;
 }
 #modal h2{margin:0 0 12px; font-size:18px}
-#modal p,#modal li{line-height:1.75; font-size:13.5px; color:#d5d9e6}
+#modal p,#modal li{line-height:1.75; font-size:13.5px; color:#ccd1de}
 #modal code{background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:12px}
 #modal pre{background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:12px; overflow-x:auto; font-size:12px; line-height:1.6}
 #modal textarea{width:100%; min-height:130px; background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:10px; font-size:12px}
 .modal-btns{display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap}
 #toast{
   position:fixed; left:50%; bottom:calc(24px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-  transform:translateX(-50%) translateY(16px); background:#262c3d; border:1px solid var(--line);
+  transform:translateX(-50%) translateY(16px); background:#262b38; border:1px solid var(--line);
   color:var(--text); border-radius:10px; padding:10px 18px; font-size:13.5px; font-weight:500;
   opacity:0; pointer-events:none; transition:.22s; z-index:70; max-width:92vw; text-align:center;
 }
@@ -277,8 +276,8 @@ var uid = function(){ return "e"+Math.random().toString(36).slice(2,9); };
 var clamp = function(v,a,b){ return Math.max(a,Math.min(b,v)); };
 var r2 = function(v){ return Math.round(v*100)/100; };
 
-var ROLE_COLORS = {MT:"#3b82f6",ST:"#3b82f6",H1:"#22c55e",H2:"#22c55e",
-                   D1:"#ef4444",D2:"#ef4444",D3:"#ef4444",D4:"#ef4444"};
+var ROLE_COLORS = {MT:"#5b84b8",ST:"#5b84b8",H1:"#5da271",H2:"#5da271",
+                   D1:"#c05f5f",D2:"#c05f5f",D3:"#c05f5f",D4:"#c05f5f"};
 var ROLES = Object.keys(ROLE_COLORS);
 
 /* プロパティ定義の書き方:
@@ -290,7 +289,7 @@ var P_COLOR = P("color","色","color");
 var P_OPACITY = P("opacity","不透明度","range",{min:0.1,max:1,step:0.05});
 var P_LABEL = P("label","ラベル","text");
 
-function aoeOpacity(el){ return el.opacity!=null?el.opacity:0.52; }
+function aoeOpacity(el){ return el.opacity!=null?el.opacity:0.44; }
 /* 色を明るく／暗くする（#rrggbb 前提、それ以外はそのまま返す） */
 function shade(hex,amt){
   var m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));
@@ -299,32 +298,33 @@ function shade(hex,amt){
   r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
   return "#"+((r<<16)|(g<<8)|b).toString(16).padStart(6,"0");
 }
+/* 既存JSONの鮮やかな色も描画時に落ち着いたトーンへ寄せる（保存値は変えない） */
+function muteColor(hex){
+  var m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));
+  if(!m) return hex;
+  var n=parseInt(m[1],16), r=n>>16, g=(n>>8)&255, b=n&255;
+  var gray=Math.round(r*0.299+g*0.587+b*0.114);
+  function mix(v){ return clamp(Math.round((v*0.68+gray*0.32)*0.92),0,255); }
+  return "#"+((mix(r)<<16)|(mix(g)<<8)|mix(b)).toString(16).padStart(6,"0");
+}
 var gradSeq=0;
 function radialGradDef(id,c,op){
   /* 中心は深く、縁に向かって明るく濃くなる予兆の質感 */
   return '<defs><radialGradient id="'+id+'" cx="50%" cy="50%" r="50%">'+
-    '<stop offset="0%" stop-color="'+shade(c,-34)+'" stop-opacity="'+r2(op*0.6)+'"/>'+
-    '<stop offset="62%" stop-color="'+c+'" stop-opacity="'+r2(op*0.8)+'"/>'+
-    '<stop offset="88%" stop-color="'+shade(c,34)+'" stop-opacity="'+r2(op*0.95)+'"/>'+
-    '<stop offset="100%" stop-color="'+shade(c,72)+'" stop-opacity="'+r2(Math.min(1,op*1.05))+'"/>'+
+    '<stop offset="0%" stop-color="'+shade(c,-14)+'" stop-opacity="'+r2(op*0.5)+'"/>'+
+    '<stop offset="70%" stop-color="'+c+'" stop-opacity="'+r2(op*0.62)+'"/>'+
+    '<stop offset="100%" stop-color="'+shade(c,18)+'" stop-opacity="'+r2(op*0.78)+'"/>'+
     '</radialGradient></defs>';
 }
-/* FF14の予兆: 内側グラデーション＋縁のにじみ発光。静止画として質感を寄せる。
+/* FF14の予兆: 半透明の面と細い縁。落ち着いたトーンで静止画として質感を寄せる。
    参考: Lodestone日記「定番の敵技(AOE・頭に付くマーク)と避け方」とRaidPlan等の図解表現 */
 function aoeShape(d,el,evenOdd){
-  var c=el.color||"#ff7a00", op=aoeOpacity(el), rule=evenOdd?' fill-rule="evenodd"':'';
+  var c=muteColor(el.color||"#cf7a45"), op=aoeOpacity(el), rule=evenOdd?' fill-rule="evenodd"':'';
   var gid="ag"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
   return radialGradDef(gid,c,op)+
-    /* 外側へにじむ発光 */
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.1" stroke-width="1.5" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.16" stroke-width="0.85" stroke-linejoin="round"/>'+
-    /* グラデーションの面 */
+    /* 半透明の面＋細くはっきりした縁（発光や白い芯は使わない） */
     '<path d="'+d+'"'+rule+' fill="url(#'+gid+')" stroke="none"/>'+
-    /* 内側の明るいリム */
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,78)+'" stroke-opacity="0.34" stroke-width="0.52" stroke-linejoin="round"/>'+
-    /* 縁の発光線と白い芯 */
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,58)+'" stroke-opacity="0.96" stroke-width="0.2" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="#fff6d8" stroke-opacity="0.78" stroke-width="0.065" stroke-linejoin="round"/>';
+    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,26)+'" stroke-opacity="0.8" stroke-width="0.13" stroke-linejoin="round"/>';
 }
 function circlePath(r){ return 'M'+r2(-r)+' 0 a'+r+' '+r+' 0 1 0 '+r2(r*2)+' 0 a'+r+' '+r+' 0 1 0 '+r2(-r*2)+' 0'; }
 function rectPath(x,y,w,h){ return 'M'+r2(x)+' '+r2(y)+' H'+r2(x+w)+' V'+r2(y+h)+' H'+r2(x)+' Z'; }
@@ -363,7 +363,7 @@ function triArrows(r,color,inward,n,scale){
     s+='<path d="'+d+'" fill="'+color+'" fill-opacity="0.28" stroke="'+color+'" stroke-opacity="0.35" stroke-width="0.42" stroke-linejoin="round"/>'+
        '<path d="'+d+'" fill="'+color+'" stroke="rgba(45,18,0,.55)" stroke-width="0.09" stroke-linejoin="round"/>'+
        '<path d="M'+r2(ca*(tipR+(baseR-tipR)*0.18))+' '+r2(sa*(tipR+(baseR-tipR)*0.18))+
-       ' L'+r2(ca*notchR)+' '+r2(sa*notchR)+'" stroke="#fff8dc" stroke-opacity="0.72" stroke-width="0.12" stroke-linecap="round"/>';
+       ' L'+r2(ca*notchR)+' '+r2(sa*notchR)+'" stroke="rgba(255,248,220,.4)" stroke-width="0.08" stroke-linecap="round"/>';
   } return s;
 }
 /* 頭割り／フレアの太い山形矢印（ゲームのマーカー矢印） */
@@ -380,7 +380,7 @@ function chevronArrows(r,color,inward,n){
     s+='<path d="'+d+'" fill="'+color+'" fill-opacity="0.25" stroke="'+color+'" stroke-opacity="0.3" stroke-width="0.5" stroke-linejoin="round"/>'+
        '<path d="'+d+'" fill="'+shade(color,16)+'" stroke="rgba(20,10,0,.55)" stroke-width="0.08" stroke-linejoin="round"/>'+
        '<path d="M'+r2(ca*(tipR+(baseR-tipR)*0.22))+' '+r2(sa*(tipR+(baseR-tipR)*0.22))+
-       ' L'+r2(ca*notchR)+' '+r2(sa*notchR)+'" stroke="#fff8dc" stroke-opacity="0.75" stroke-width="0.11" stroke-linecap="round"/>';
+       ' L'+r2(ca*notchR)+' '+r2(sa*notchR)+'" stroke="rgba(255,248,220,.4)" stroke-width="0.08" stroke-linecap="round"/>';
   }
   return s;
 }
@@ -391,21 +391,18 @@ function wavyRing(r,color,width,opacity,phase){
     var rr=r+Math.sin(a*11+(phase||0))*r*0.038+Math.sin(a*5-(phase||0))*r*0.018;
     pts.push((i?"L":"M")+r2(Math.cos(a)*rr)+" "+r2(Math.sin(a)*rr));
   }
-  return '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+(width*2.1)+
-    '" stroke-opacity="'+r2(opacity*0.18)+'"/>'+
-    '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
+  return '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
     '" stroke-opacity="'+opacity+'"/>';
 }
 
-/* ストラテジーボード素材風の三角矢印（太い縁取り＋白い芯線） */
+/* ストラテジーボード素材風の三角矢印（落ち着いた単色＋細い縁取り） */
 function boardArrow(cx,cy,ang,len,wid,color){
   var ux=Math.cos(ang),uy=Math.sin(ang),px=-uy,py=ux;
   var tip=[cx+ux*len/2,cy+uy*len/2], b1=[cx-ux*len/2+px*wid/2,cy-uy*len/2+py*wid/2],
       b2=[cx-ux*len/2-px*wid/2,cy-uy*len/2-py*wid/2], notch=[cx-ux*len*0.08,cy-uy*len*0.08];
   var d='M'+r2(tip[0])+' '+r2(tip[1])+' L'+r2(b1[0])+' '+r2(b1[1])+' L'+r2(notch[0])+' '+r2(notch[1])+' L'+r2(b2[0])+' '+r2(b2[1])+' Z';
-  return '<path d="'+d+'" fill="'+color+'" fill-opacity="0.32" stroke="'+color+'" stroke-opacity="0.35" stroke-width="0.42" stroke-linejoin="round"/>'+
-    '<path d="'+d+'" fill="'+shade(color,8)+'" stroke="rgba(10,6,0,.6)" stroke-width="0.09" stroke-linejoin="round"/>'+
-    '<path d="M'+r2(cx+ux*len*0.3)+' '+r2(cy+uy*len*0.3)+' L'+r2(notch[0])+' '+r2(notch[1])+'" stroke="#ffffff" stroke-opacity="0.8" stroke-width="0.1" stroke-linecap="round"/>';
+  var c=muteColor(color);
+  return '<path d="'+d+'" fill="'+c+'" fill-opacity="0.88" stroke="rgba(10,8,6,.5)" stroke-width="0.07" stroke-linejoin="round"/>';
 }
 function spiralPath(rMax,turns,phase){
   var pts=[],steps=140;
@@ -420,85 +417,71 @@ function segmentedRing(r,color,width,opacity,segments,dashRatio){
 }
 function targetCircle(r,color,label,labelSize){
   /* 敵の足元のターゲットサークル＋正面の突起 */
-  var s='<circle r="'+r2(r+0.22)+'" fill="none" stroke="#ff2d20" stroke-opacity="0.18" stroke-width="0.58"/>'+
-    '<circle r="'+r+'" fill="rgba(18,8,10,.72)" stroke="#ff3b30" stroke-width="0.2"/>'+
-    '<circle r="'+r2(r*0.86)+'" fill="'+color+'" fill-opacity="0.34" stroke="#ffb3ab" stroke-opacity="0.5" stroke-width="0.07"/>'+
-    '<path d="M0 '+r2(-r-0.92)+' L'+r2(Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' L'+r2(-Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' Z" fill="#ff3b30" stroke="#ffd7d2" stroke-width="0.07" stroke-linejoin="round"/>';
+  var s='<circle r="'+r+'" fill="rgba(22,18,20,.66)" stroke="#b85550" stroke-width="0.14"/>'+
+    '<circle r="'+r2(r*0.86)+'" fill="'+muteColor(color)+'" fill-opacity="0.3" stroke="rgba(255,255,255,.28)" stroke-width="0.05"/>'+
+    '<path d="M0 '+r2(-r-0.92)+' L'+r2(Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' L'+r2(-Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' Z" fill="#b85550" stroke="rgba(0,0,0,.4)" stroke-width="0.05" stroke-linejoin="round"/>';
   if(label) s+=centerText(label,labelSize||Math.min(1.15,r*0.55),"#fff");
   return s;
 }
 function drawWaymark(mark,color){
-  return '<circle r="1.28" fill="'+color+'" fill-opacity="0.16" stroke="'+color+'" stroke-opacity="0.28" stroke-width="0.48"/>'+
-    '<circle r="1.15" fill="rgba(8,10,16,.58)" stroke="'+color+'" stroke-width="0.18"/>'+
-    '<circle r="0.94" fill="'+color+'" fill-opacity="0.2" stroke="#ffffff" stroke-opacity="0.58" stroke-width="0.06"/>'+
-    centerText(mark,1.22,color);
+  var c=muteColor(color);
+  return '<circle r="1.15" fill="rgba(16,18,24,.62)" stroke="'+c+'" stroke-width="0.14"/>'+
+    '<circle r="0.94" fill="'+c+'" fill-opacity="0.16" stroke="none"/>'+
+    centerText(mark,1.22,c);
 }
 function centerText(txt,size,fill,dy){
   return '<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
-    '" font-weight="900" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>';
+    '" font-weight="700" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>';
 }
 
 
 /* FF14ターゲットマーカー風の描画ヘルパー（画像ではなくSVGで再現） */
 function markerNumText(num,x,y,size,fill){
   return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
-    '" font-weight="900" fill="'+fill+'" style="paint-order:stroke" stroke="rgba(0,0,0,.65)" stroke-width="'+(size*0.22)+'">'+esc(String(num))+'</text>';
+    '" font-weight="700" fill="'+fill+'" style="paint-order:stroke" stroke="rgba(0,0,0,.65)" stroke-width="'+(size*0.22)+'">'+esc(String(num))+'</text>';
 }
 function drawAttackMarker(num){
   /* 金色に光る六角形フレーム＋下の小さな突起 */
   var d="M-0.52 -0.98 L0.52 -0.98 L1.02 -0.18 L0.72 0.62 L0.14 0.62 L-0.08 1.18 L-0.34 0.62 L-0.72 0.62 L-1.02 -0.18 Z";
-  return '<path d="'+d+'" fill="rgba(245,158,11,.28)" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="0.42" stroke-linejoin="round"/>'+
-    '<path d="'+d+'" fill="rgba(26,18,4,.78)" stroke="#fbbf24" stroke-width="0.17" stroke-linejoin="round"/>'+
-    '<path d="'+d+'" fill="none" stroke="#fff3c4" stroke-width="0.05" stroke-linejoin="round" transform="scale(0.88)"/>'+
-    markerNumText(num,0,-0.14,1.15,"#ffd84d");
+  return '<path d="'+d+'" fill="rgba(30,24,14,.78)" stroke="#c9a94e" stroke-width="0.14" stroke-linejoin="round"/>'+
+    markerNumText(num,0,-0.14,1.15,"#d8bc72");
 }
 function drawBindMarker(num){
   /* 紫の鎖リンクが絡まる曲線＋右上の数字 */
   var pts=[[-0.34,-0.82,25],[0.24,-0.58,-45],[-0.3,-0.2,35],[0.28,0.16,-35],[-0.26,0.54,30],[0.22,0.88,-25]];
-  var s='<path d="M-0.34 -0.82 C0.5 -0.7 0.55 -0.1 -0.3 -0.2 C-1 0 -0.7 0.7 0.22 0.88" fill="none" stroke="#a855f7" stroke-opacity="0.3" stroke-width="0.5" stroke-linecap="round"/>';
+  var s="";
   pts.forEach(function(p,i){
-    s+='<ellipse cx="0" cy="0" rx="0.4" ry="0.24" fill="rgba(40,16,64,.55)" stroke="'+(i%2?"#d8b4fe":"#c084fc")+
-       '" stroke-width="0.15" transform="translate('+p[0]+' '+p[1]+') rotate('+p[2]+')"/>';
+    s+='<ellipse cx="0" cy="0" rx="0.4" ry="0.24" fill="rgba(40,16,64,.55)" stroke="'+(i%2?"#b7a6d4":"#a58fc4")+
+       '" stroke-width="0.12" transform="translate('+p[0]+' '+p[1]+') rotate('+p[2]+')"/>';
   });
-  return s+markerNumText(num,0.82,-0.88,0.66,"#e9d5ff");
+  return s+markerNumText(num,0.82,-0.88,0.66,"#cfc2e2");
 }
 function drawIgnoreMarker(num){
   /* 赤い円に斜線（禁止マーク）＋右上の数字 */
-  return '<circle r="0.88" fill="rgba(60,8,12,.45)" stroke="#ef4444" stroke-opacity="0.32" stroke-width="0.46"/>'+
-    '<circle r="0.88" fill="none" stroke="#f87171" stroke-width="0.2"/>'+
-    '<line x1="-0.62" y1="0.62" x2="0.62" y2="-0.62" stroke="#f87171" stroke-width="0.2" stroke-linecap="round"/>'+
-    markerNumText(num,0.95,-0.92,0.66,"#fecdd3");
+  return '<circle r="0.88" fill="rgba(40,20,20,.4)" stroke="#c07a7a" stroke-width="0.16"/>'+
+    '<line x1="-0.62" y1="0.62" x2="0.62" y2="-0.62" stroke="#c07a7a" stroke-width="0.16" stroke-linecap="round"/>'+
+    markerNumText(num,0.95,-0.92,0.66,"#d8bcbc");
 }
 function drawShapeMarker(shape){
   /* プレステマーカーは識別性優先で形ごとに色分け（○赤・×青・△緑・□黄） */
-  var colors={"○":"#ff453a","×":"#0a84ff","△":"#30d158","□":"#ffd60a"};
+  var colors={"○":"#c25e58","×":"#5b84b8","△":"#6da87c","□":"#c9a94e"};
   var c=colors[shape]||colors["○"];
-  var glow='stroke="'+c+'" stroke-opacity="0.34" fill="none" stroke-linecap="round" stroke-linejoin="round"';
   var main='stroke="'+c+'" stroke-linecap="round" stroke-linejoin="round"';
-  var core='stroke="#ffffff" stroke-opacity="0.82" fill="none" stroke-linecap="round" stroke-linejoin="round"';
   if(shape==="□"){
-    return '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" '+glow+' stroke-width="0.5"/>'+
-      '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" fill="rgba(20,16,0,.42)" '+main+' stroke-width="0.2"/>'+
-      '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" '+core+' stroke-width="0.055"/>'+
-      '<rect x="-0.58" y="-0.58" width="1.16" height="1.16" rx="0.15" '+main+' stroke-width="0.12"/>';
+    return '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" fill="rgba(24,22,16,.4)" '+main+' stroke-width="0.17"/>'+
+      '<rect x="-0.58" y="-0.58" width="1.16" height="1.16" rx="0.15" fill="none" '+main+' stroke-width="0.1"/>';
   }
   if(shape==="×"){
     var d="M-0.8 -0.8 L0.8 0.8 M0.8 -0.8 L-0.8 0.8";
-    return '<path d="'+d+'" '+glow+' stroke-width="0.62"/>'+
-      '<path d="'+d+'" fill="none" '+main+' stroke-width="0.3"/>'+
-      '<path d="'+d+'" '+core+' stroke-width="0.075"/>';
+    return '<path d="'+d+'" fill="none" '+main+' stroke-width="0.26"/>';
   }
   if(shape==="△"){
     var t="M0 -1.04 L0.97 0.74 L-0.97 0.74 Z", t2="M0 -0.52 L0.5 0.42 L-0.5 0.42 Z";
-    return '<path d="'+t+'" '+glow+' stroke-width="0.5"/>'+
-      '<path d="'+t+'" fill="rgba(0,32,12,.42)" '+main+' stroke-width="0.2"/>'+
-      '<path d="'+t+'" '+core+' stroke-width="0.055"/>'+
-      '<path d="'+t2+'" '+main+' stroke-width="0.11"/>';
+    return '<path d="'+t+'" fill="rgba(16,28,20,.4)" '+main+' stroke-width="0.17"/>'+
+      '<path d="'+t2+'" fill="none" '+main+' stroke-width="0.1"/>';
   }
-  return '<circle r="0.96" '+glow+' stroke-width="0.5"/>'+
-    '<circle r="0.96" fill="rgba(42,0,0,.42)" '+main+' stroke-width="0.2"/>'+
-    '<circle r="0.96" '+core+' stroke-width="0.055"/>'+
-    '<circle r="0.63" '+main+' stroke-width="0.12"/>';
+  return '<circle r="0.96" fill="rgba(36,18,18,.4)" '+main+' stroke-width="0.17"/>'+
+    '<circle r="0.63" fill="none" '+main+' stroke-width="0.1"/>';
 }
 
 /* ================================================================
@@ -510,27 +493,27 @@ var ELEMENT_TYPES = {
 
   player: {
     label:"プレイヤー", category:"ユニット",
-    defaults:{role:"D1", color:"#ef4444", label:""},
+    defaults:{role:"D1", color:"#c05f5f", label:""},
     props:[ P("role","ロール","select",{options:ROLES.map(function(r){return{value:r,label:r};})}),
             P_COLOR, P_LABEL ],
     radius:function(){return 1.1;},
     draw:function(el){
       var txt = el.label || el.role;
-      return '<circle r="1" fill="'+el.color+'" stroke="#fff" stroke-width="0.14"/>'+
-        '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="#fff"/>'+
+      return '<circle r="1" fill="'+muteColor(el.color)+'" stroke="rgba(255,255,255,.75)" stroke-width="0.1"/>'+
+        '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="rgba(255,255,255,.8)"/>'+
         centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05);
     }
   },
   boss: {
     label:"ボス", category:"ユニット",
-    defaults:{color:"#8b5cf6", label:"BOSS", r:2.2},
+    defaults:{color:"#7d6fa8", label:"BOSS", r:2.2},
     props:[ P("r","半径(m)","range",{min:0.8,max:6,step:0.1}), P_COLOR, P_LABEL ],
     radius:function(el){return el.r+1;},
     draw:function(el){ return targetCircle(el.r,el.color,el.label||"",Math.min(1.15,el.r*0.55)); }
   },
   enemy: {
     label:"敵・雑魚", category:"ユニット",
-    defaults:{color:"#b45309", label:"", r:1.3},
+    defaults:{color:"#9a6a3f", label:"", r:1.3},
     props:[ P("r","半径(m)","range",{min:0.5,max:4,step:0.1}), P_COLOR, P_LABEL ],
     radius:function(el){return el.r+0.9;},
     draw:function(el){ return targetCircle(el.r,el.color,el.label||"",0.85); }
@@ -538,14 +521,14 @@ var ELEMENT_TYPES = {
 
   aoe_circle: {
     label:"円AOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, r:5},
+    defaults:{color:"#cf7a45", opacity:0.44, r:5},
     props:[ P("r","半径(m)","range",{min:0.5,max:20,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.r;},
     draw:function(el){ return aoeShape(circlePath(el.r),el); }
   },
   aoe_fan: {
     label:"扇AOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, r:10, angle:90},
+    defaults:{color:"#cf7a45", opacity:0.44, r:10, angle:90},
     props:[ P("r","半径(m)","range",{min:1,max:24,step:0.5}),
             P("angle","角度(°)","range",{min:10,max:360,step:5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.r;},
@@ -559,7 +542,7 @@ var ELEMENT_TYPES = {
   },
   aoe_line: {
     label:"直線AOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, length:16, width:4},
+    defaults:{color:"#cf7a45", opacity:0.44, length:16, width:4},
     props:[ P("length","長さ(m)","range",{min:1,max:44,step:0.5}),
             P("width","幅(m)","range",{min:0.5,max:16,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return Math.max(el.length,el.width)/2;},
@@ -569,7 +552,7 @@ var ELEMENT_TYPES = {
   },
   aoe_donut: {
     label:"ドーナツAOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, rOuter:12, rInner:5},
+    defaults:{color:"#cf7a45", opacity:0.44, rOuter:12, rInner:5},
     props:[ P("rOuter","外半径(m)","range",{min:1,max:24,step:0.5}),
             P("rInner","内半径(m)","range",{min:0.5,max:20,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.rOuter;},
@@ -577,7 +560,7 @@ var ELEMENT_TYPES = {
   },
   aoe_cross: {
     label:"十字AOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, length:20, width:4},
+    defaults:{color:"#cf7a45", opacity:0.44, length:20, width:4},
     props:[ P("length","長さ(m)","range",{min:2,max:44,step:0.5}),
             P("width","幅(m)","range",{min:0.5,max:12,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.length/2;},
@@ -588,7 +571,7 @@ var ELEMENT_TYPES = {
   },
   aoe_half: {
     label:"半面AOE", category:"AOE",
-    defaults:{color:"#ff7a00", opacity:0.52, width:44, depth:22},
+    defaults:{color:"#cf7a45", opacity:0.44, width:44, depth:22},
     props:[ P("width","幅(m)","range",{min:4,max:48,step:1}),
             P("depth","奥行き(m)","range",{min:2,max:44,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return Math.max(el.width,el.depth)/2;},
@@ -598,7 +581,7 @@ var ELEMENT_TYPES = {
   },
   aoe_ring: {
     label:"リング（距離減衰）", category:"AOE",
-    defaults:{color:"#ffd60a", opacity:0.85, r:6},
+    defaults:{color:"#c9a94e", opacity:0.8, r:6},
     props:[ P("r","半径(m)","range",{min:1,max:20,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.r+0.5;},
     draw:function(el){
@@ -606,47 +589,44 @@ var ELEMENT_TYPES = {
          参考: Lodestone日記「距離減衰」の説明（小円から波状に光る）と先人図解 */
       var gid="rg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
       var s='<defs><radialGradient id="'+gid+'" cx="50%" cy="50%" r="50%">'+
-        '<stop offset="0%" stop-color="#a855f7" stop-opacity="'+r2(el.opacity*0.3)+'"/>'+
-        '<stop offset="55%" stop-color="#9333ea" stop-opacity="'+r2(el.opacity*0.14)+'"/>'+
-        '<stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient></defs>'+
+        '<stop offset="0%" stop-color="#9278b8" stop-opacity="'+r2(el.opacity*0.3)+'"/>'+
+        '<stop offset="55%" stop-color="#7d639f" stop-opacity="'+r2(el.opacity*0.14)+'"/>'+
+        '<stop offset="100%" stop-color="#6f5a94" stop-opacity="0"/></radialGradient></defs>'+
         '<circle r="'+r2(el.r)+'" fill="url(#'+gid+')"/>';
       /* 波紋: 内側ほど太く濃く、外側ほど細く薄く */
       [0.36,0.52,0.68,0.84,1].forEach(function(f,i){
-        s+=wavyRing(el.r*f, i%2?"#e9d5ff":"#c084fc", 0.34-i*0.045, el.opacity*(0.95-i*0.16), i*1.7);
+        s+=wavyRing(el.r*f, i%2?"#b3a6c9":"#9686b5", 0.26-i*0.035, el.opacity*(0.8-i*0.13), i*1.7);
       });
       /* 渦巻き（ストラテジーボードの距離減衰アイコン風の赤紫スパイラル） */
-      s+='<path d="'+spiralPath(el.r*0.97,2.6,0.6)+'" fill="none" stroke="#e11d48" stroke-opacity="'+r2(el.opacity*0.28)+'" stroke-width="'+r2(el.r*0.16)+'" stroke-linecap="round"/>'+
-        '<path d="'+spiralPath(el.r*0.97,2.6,0.6)+'" fill="none" stroke="#fda4af" stroke-opacity="'+r2(el.opacity*0.5)+'" stroke-width="'+r2(Math.max(0.07,el.r*0.045))+'" stroke-linecap="round"/>';
+      s+='<path d="'+spiralPath(el.r*0.97,2.6,0.6)+'" fill="none" stroke="#9a6a78" stroke-opacity="'+r2(el.opacity*0.32)+'" stroke-width="'+r2(Math.max(0.06,el.r*0.05))+'" stroke-linecap="round"/>';
       /* 中心核: 黄色い円盤＋白い芯＋下向き三角 */
       var core=Math.max(0.7,el.r*0.24);
-      s+='<circle r="'+r2(core*1.5)+'" fill="'+el.color+'" fill-opacity="0.18"/>'+
-        '<circle r="'+r2(core)+'" fill="'+shade(el.color,-18)+'" fill-opacity="'+el.opacity+
-        '" stroke="#fff7cc" stroke-width="0.09"/>'+
-        '<circle r="'+r2(core*0.62)+'" fill="'+el.color+'" fill-opacity="'+el.opacity+'"/>'+
+      var cc=muteColor(el.color);
+      s+='<circle r="'+r2(core)+'" fill="'+shade(cc,-10)+'" fill-opacity="'+r2(el.opacity*0.9)+
+        '" stroke="rgba(255,248,220,.55)" stroke-width="0.06"/>'+
         '<path d="M0 '+r2(core*0.42)+' L'+r2(core*0.34)+' '+r2(-core*0.3)+' L'+r2(-core*0.34)+' '+r2(-core*0.3)+
-        ' Z" fill="#fffbe6" fill-opacity="0.95"/>';
+        ' Z" fill="rgba(255,250,230,.85)"/>';
       return s;
     }
   },
 
   stack: {
     label:"頭割り", category:"ギミック",
-    defaults:{color:"#ffb000", r:3},
+    defaults:{color:"#c9973f", r:3},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
     radius:function(el){return el.r+2.2;},
     draw:function(el){
       /* 頭割り: ストラテジーボード素材風。黄橙の四方三角矢印が中心へ収束し、地面リングと中央の菱形 */
       var gid="sg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      var s=radialGradDef(gid,el.color,0.34)+
+      var c=muteColor(el.color);
+      var s=radialGradDef(gid,c,0.3)+
         '<circle r="'+el.r+'" fill="url(#'+gid+')"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,34)+'" stroke-opacity="0.95" stroke-width="0.16"/>'+
-        '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#ffe6b0" stroke-opacity="0.5" stroke-width="0.06"/>';
+        '<circle r="'+el.r+'" fill="none" stroke="'+shade(c,22)+'" stroke-opacity="0.85" stroke-width="0.13"/>';
       for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
-        s+=boardArrow(Math.cos(a)*el.r*1.02,Math.sin(a)*el.r*1.02,a+Math.PI,el.r*0.95,el.r*0.78,el.color); }
+        s+=boardArrow(Math.cos(a)*el.r*1.02,Math.sin(a)*el.r*1.02,a+Math.PI,el.r*0.95,el.r*0.78,c); }
       var d=el.r*0.3;
-      s+='<path d="M0 '+r2(-d)+' L'+r2(d*0.72)+' 0 L0 '+r2(d)+' L'+r2(-d*0.72)+' 0 Z" fill="'+shade(el.color,40)+
-        '" stroke="rgba(45,18,0,.55)" stroke-width="0.06" stroke-linejoin="round"/>'+
-        '<circle r="'+r2(el.r*0.09)+'" fill="#fffbe6"/>';
+      s+='<path d="M0 '+r2(-d)+' L'+r2(d*0.72)+' 0 L0 '+r2(d)+' L'+r2(-d*0.72)+' 0 Z" fill="'+shade(c,24)+
+        '" stroke="rgba(45,32,10,.5)" stroke-width="0.05" stroke-linejoin="round"/>';
       return s;
     }
   },
@@ -657,21 +637,19 @@ var ELEMENT_TYPES = {
     radius:function(el){return el.r+2.2;},
     draw:function(el){
       /* フレア: ストラテジーボードの赤い逆三角＋白い照準リングと外向き小矢印 */
-      var s='<circle r="'+el.r+'" fill="rgba(20,4,6,.5)"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.13"/>'+
-        '<circle r="'+r2(el.r*0.8)+'" fill="none" stroke="#fecdd3" stroke-opacity="0.45" stroke-width="0.06"/>';
+      var s='<circle r="'+el.r+'" fill="rgba(24,16,16,.45)"/>'+
+        '<circle r="'+el.r+'" fill="none" stroke="rgba(240,240,240,.75)" stroke-width="0.11"/>';
       for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
-        s+=boardArrow(Math.cos(a)*el.r*0.98,Math.sin(a)*el.r*0.98,a,el.r*0.62,el.r*0.5,"#ffffff"); }
+        s+=boardArrow(Math.cos(a)*el.r*0.98,Math.sin(a)*el.r*0.98,a,el.r*0.62,el.r*0.5,"#d9d9d9"); }
       var w=el.r*0.52;
-      s+='<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#dc2626" fill-opacity="0.4" stroke="#ef4444" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"/>'+
-        '<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#b91c1c" stroke="#fecdd3" stroke-width="0.09" stroke-linejoin="round"/>'+
-        '<path d="M0 '+r2(el.r*0.3)+' L'+r2(w*0.55)+' '+r2(-el.r*0.24)+' L'+r2(-w*0.55)+' '+r2(-el.r*0.24)+' Z" fill="#f87171" fill-opacity="0.85"/>';
+      s+='<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#934545" fill-opacity="0.92" stroke="rgba(0,0,0,.4)" stroke-width="0.06" stroke-linejoin="round"/>'+
+        '<path d="M0 '+r2(el.r*0.3)+' L'+r2(w*0.55)+' '+r2(-el.r*0.24)+' L'+r2(-w*0.55)+' '+r2(-el.r*0.24)+' Z" fill="#b07a7a" fill-opacity="0.7"/>';
       return s;
     }
   },
   tower: {
     label:"塔（タワー）", category:"ギミック",
-    defaults:{color:"#ffb020", r:2.5, count:2},
+    defaults:{color:"#c9973f", r:2.5, count:2},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
             P("count","必要人数","select",{options:[1,2,3,4].map(function(n){return{value:n,label:n+"人用"};})}), P_COLOR ],
     radius:function(el){return el.r+0.5;},
@@ -679,33 +657,31 @@ var ELEMENT_TYPES = {
       /* 塔: 地面の円形パッドから一本の光柱が立つ。必要人数は右上のバッジで示す（画像自体は人数で変えない） */
       var count=clamp(Math.round(Number(el.count)||1),1,4);
       var gid="tg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      var s=radialGradDef(gid,el.color,0.44)+
+      var c=muteColor(el.color);
+      var s=radialGradDef(gid,c,0.38)+
         '<circle r="'+el.r+'" fill="url(#'+gid+')"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,34)+'" stroke-opacity="0.92" stroke-width="0.18"/>'+
-        segmentedRing(el.r*0.84,shade(el.color,20),0.13,0.8,24,0.55)+
-        '<circle r="'+r2(el.r*0.62)+'" fill="none" stroke="#fff3c4" stroke-opacity="0.5" stroke-width="0.07"/>';
+        '<circle r="'+el.r+'" fill="none" stroke="'+shade(c,22)+'" stroke-opacity="0.85" stroke-width="0.14"/>'+
+        segmentedRing(el.r*0.84,shade(c,14),0.11,0.65,24,0.55);
       var pw=Math.min(0.85,el.r*0.42), ph=Math.max(2.4,el.r*1.5);
       /* 光柱（左右の面で明暗） */
-      s+='<ellipse cx="0" cy="0" rx="'+r2(pw*1.5)+'" ry="'+r2(pw*0.52)+'" fill="'+el.color+'" fill-opacity="0.22"/>'+
-        '<path d="M'+r2(-pw)+' 0 L'+r2(-pw*0.55)+' '+r2(-ph)+' L0 '+r2(-ph*0.94)+' L0 0 Z" fill="'+el.color+'" fill-opacity="0.36"/>'+
-        '<path d="M0 0 L0 '+r2(-ph*0.94)+' L'+r2(pw*0.55)+' '+r2(-ph)+' L'+pw+' 0 Z" fill="#fff3c4" fill-opacity="0.44"/>'+
-        '<line x1="0" y1="0" x2="0" y2="'+r2(-ph*0.96)+'" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.14" stroke-linecap="round"/>'+
-        '<ellipse cx="0" cy="'+r2(-ph)+'" rx="'+r2(pw*0.66)+'" ry="'+r2(pw*0.26)+'" fill="#ffffff" fill-opacity="0.92"/>'+
-        '<ellipse cx="0" cy="0" rx="'+pw+'" ry="'+r2(pw*0.38)+'" fill="'+el.color+'" fill-opacity="0.6" stroke="#ffffff" stroke-width="0.06" stroke-opacity="0.8"/>';
+      s+='<path d="M'+r2(-pw)+' 0 L'+r2(-pw*0.55)+' '+r2(-ph)+' L0 '+r2(-ph*0.94)+' L0 0 Z" fill="'+c+'" fill-opacity="0.34"/>'+
+        '<path d="M0 0 L0 '+r2(-ph*0.94)+' L'+r2(pw*0.55)+' '+r2(-ph)+' L'+pw+' 0 Z" fill="'+shade(c,34)+'" fill-opacity="0.34"/>'+
+        '<ellipse cx="0" cy="'+r2(-ph)+'" rx="'+r2(pw*0.66)+'" ry="'+r2(pw*0.26)+'" fill="rgba(245,240,225,.75)"/>'+
+        '<ellipse cx="0" cy="0" rx="'+pw+'" ry="'+r2(pw*0.38)+'" fill="'+c+'" fill-opacity="0.5" stroke="rgba(255,255,255,.4)" stroke-width="0.05"/>';
       /* 右上の人数バッジ（パレットアイコンでは出さない） */
       if(!opts || !opts.icon){
         var br=clamp(el.r*0.28,0.45,0.8), bx=el.r*0.82, by=-el.r*0.82;
         s+='<g class="tower-count"><circle cx="'+r2(bx)+'" cy="'+r2(by)+'" r="'+r2(br)+
-           '" fill="rgba(10,12,20,.92)" stroke="'+shade(el.color,24)+'" stroke-width="0.09"/>'+
+           '" fill="rgba(16,18,24,.92)" stroke="'+shade(c,18)+'" stroke-width="0.08"/>'+
            '<text x="'+r2(bx)+'" y="'+r2(by)+'" text-anchor="middle" dominant-baseline="central"'+
-           ' font-size="'+r2(br*1.2)+'" font-weight="700" fill="#ffffff">'+count+'</text></g>';
+           ' font-size="'+r2(br*1.2)+'" font-weight="700" fill="#e8e8e8">'+count+'</text></g>';
       }
       return s;
     }
   },
   gaze: {
     label:"視線（目玉）", category:"ギミック",
-    defaults:{color:"#8b5cf6", r:1.6},
+    defaults:{color:"#7d6fa8", r:1.6},
     props:[ P("r","大きさ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
     radius:function(el){return el.r+0.7;},
     draw:function(el){
@@ -715,57 +691,55 @@ var ELEMENT_TYPES = {
         var a=Math.PI*(0.12+0.76*i/8), inner=r*1.02, outer=r*1.34;
         s+='<line x1="'+r2(Math.cos(a)*inner)+'" y1="'+r2(-Math.sin(a)*inner)+
            '" x2="'+r2(Math.cos(a)*outer)+'" y2="'+r2(-Math.sin(a)*outer)+
-           '" stroke="'+el.color+'" stroke-opacity="0.8" stroke-width="0.12" stroke-linecap="round"/>';
+           '" stroke="'+muteColor(el.color)+'" stroke-opacity="0.65" stroke-width="0.1" stroke-linecap="round"/>';
       }
-      s+='<circle r="'+r2(r*1.28)+'" fill="none" stroke="'+el.color+'" stroke-opacity="0.35" stroke-width="0.08"/>'+'<path d="M'+r2(-r*1.35)+' 0 Q0 '+r2(-r*1.3)+' '+r2(r*1.35)+' 0 Q0 '+r2(r*1.3)+' '+r2(-r*1.35)+
-        ' 0 Z" fill="#160838" stroke="'+el.color+'" stroke-width="0.18" stroke-linejoin="round"/>'+
-        '<path d="M'+r2(-r*1.1)+' 0 Q0 '+r2(-r)+' '+r2(r*1.1)+' 0 Q0 '+r2(r)+' '+r2(-r*1.1)+
-        ' 0 Z" fill="#2e1065" stroke="#c4b5fd" stroke-opacity="0.5" stroke-width="0.06"/>'+
-        '<circle r="'+r2(r*0.58)+'" fill="'+el.color+'"/>'+
-        '<circle r="'+r2(r*0.4)+'" fill="#c026d3" fill-opacity="0.75"/>'+
-        '<circle r="'+r2(r*0.24)+'" fill="#07030f"/>'+
-        '<circle cx="'+r2(-r*0.16)+'" cy="'+r2(-r*0.2)+'" r="'+r2(r*0.1)+'" fill="#fff" fill-opacity="0.95"/>';
+      var c=muteColor(el.color);
+      s+='<path d="M'+r2(-r*1.35)+' 0 Q0 '+r2(-r*1.3)+' '+r2(r*1.35)+' 0 Q0 '+r2(r*1.3)+' '+r2(-r*1.35)+
+        ' 0 Z" fill="#241d33" stroke="'+c+'" stroke-width="0.14" stroke-linejoin="round"/>'+
+        '<circle r="'+r2(r*0.58)+'" fill="'+c+'"/>'+
+        '<circle r="'+r2(r*0.4)+'" fill="#8a6a96" fill-opacity="0.65"/>'+
+        '<circle r="'+r2(r*0.24)+'" fill="#14101c"/>'+
+        '<circle cx="'+r2(-r*0.16)+'" cy="'+r2(-r*0.2)+'" r="'+r2(r*0.09)+'" fill="#fff" fill-opacity="0.75"/>';
       return s;
     }
   },
   knockback: {
     label:"ノックバック", category:"ギミック",
-    defaults:{color:"#ffd60a", length:6},
+    defaults:{color:"#c9a94e", length:6},
     props:[ P("length","長さ(m)","range",{min:1,max:20,step:0.5}), P_COLOR ],
     radius:function(el){return el.length/2+0.8;},
     draw:function(el){
       /* ノックバック: 起点の衝撃リングから青白い山形矢印が吹き飛ばす方向へ連なる */
       var L=el.length, s='<g transform="translate(0 '+r2(L/2)+')">';
-      s+='<circle r="1" fill="'+el.color+'" fill-opacity="0.14"/>'+
-         '<circle r="0.92" fill="none" stroke="'+shade(el.color,26)+'" stroke-opacity="0.92" stroke-width="0.16"/>'+
-         '<circle r="0.58" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="0.07"/>'+
-         '<circle r="0.26" fill="#ffffff" fill-opacity="0.95"/>';
+      var c=muteColor(el.color);
+      s+='<circle r="0.92" fill="none" stroke="'+shade(c,18)+'" stroke-opacity="0.85" stroke-width="0.13"/>'+
+         '<circle r="0.26" fill="rgba(240,240,240,.8)"/>';
       var n=Math.max(2,Math.min(5,Math.round(L/1.6)));
       for(var i=0;i<n;i++){
         var y=-1.35-(L-1.9)*(n===1?0:i/(n-1||1)), w=1.05-i*0.06, h=0.8;
         s+='<path d="M0 '+r2(y-h)+' L'+r2(w)+' '+r2(y)+' L'+r2(w*0.45)+' '+r2(y)+' L0 '+r2(y-h*0.45)+
-           ' L'+r2(-w*0.45)+' '+r2(y)+' L'+r2(-w)+' '+r2(y)+' Z" fill="'+el.color+
-           '" fill-opacity="'+r2(0.95-i*0.13)+'" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.06" stroke-linejoin="round"/>';
+           ' L'+r2(-w*0.45)+' '+r2(y)+' L'+r2(-w)+' '+r2(y)+' Z" fill="'+c+
+           '" fill-opacity="'+r2(0.88-i*0.12)+'" stroke="rgba(0,0,0,.35)" stroke-width="0.05" stroke-linejoin="round"/>';
       }
       return s+'</g>';
     }
   },
   move_arrow: {
     label:"移動矢印", category:"ギミック",
-    defaults:{color:"#57c98a", length:6, width:0.5},
+    defaults:{color:"#6fae86", length:6, width:0.5},
     props:[ P("length","長さ(m)","range",{min:1,max:24,step:0.5}),
             P("width","太さ","range",{min:0.2,max:1.4,step:0.1}), P_COLOR ],
     radius:function(el){return el.length/2+0.6;},
     draw:function(el){
       var L=el.length, w=el.width;
       return '<g transform="translate(0 '+(L/2)+')">'+
-        '<line x1="0" y1="0" x2="0" y2="'+(-L+w*1.8)+'" stroke="'+el.color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+(w*2.2)+' '+(w*1.4)+'"/>'+
-        '<path d="M0 '+(-L)+' L'+(w*1.7)+' '+(-L+w*3)+' L'+(-w*1.7)+' '+(-L+w*3)+' Z" fill="'+el.color+'"/></g>';
+        '<line x1="0" y1="0" x2="0" y2="'+(-L+w*1.8)+'" stroke="'+muteColor(el.color)+'" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+(w*2.2)+' '+(w*1.4)+'"/>'+
+        '<path d="M0 '+(-L)+' L'+(w*1.7)+' '+(-L+w*3)+' L'+(-w*1.7)+' '+(-L+w*3)+' Z" fill="'+muteColor(el.color)+'"/></g>';
     }
   },
   tether: {
     label:"テザー／線", category:"ギミック",
-    defaults:{color:"#facc15", dx:8, dy:0, style:"line", width:0.28},
+    defaults:{color:"#c9a94e", dx:8, dy:0, style:"line", width:0.28},
     props:[ P("style","種類","select",{options:[
               {value:"line",label:"線"},{value:"chain",label:"鎖"},
               {value:"arrow",label:"矢印付き線"},{value:"dash",label:"破線"}]}),
@@ -773,7 +747,8 @@ var ELEMENT_TYPES = {
     radius:function(el){return Math.hypot(el.dx,el.dy)/2+0.6;},
     draw:function(el){
       var x=el.dx, y=el.dy, len=Math.hypot(x,y)||1, ux=x/len, uy=y/len;
-      var s='<circle r="0.42" fill="'+el.color+'"/><circle cx="'+x+'" cy="'+y+'" r="0.42" fill="'+el.color+'"/>';
+      var c=muteColor(el.color);
+      var s='<circle r="0.42" fill="'+c+'"/><circle cx="'+x+'" cy="'+y+'" r="0.42" fill="'+c+'"/>';
       if(el.style==="chain"){
         /* 鎖: 暗い縁取りと白い照り返しのある金属リンクが交互に連なる */
         var ang=Math.atan2(uy,ux)*180/Math.PI;
@@ -784,18 +759,18 @@ var ELEMENT_TYPES = {
           var rot=ang+(i%2?90:0);
           s+='<g transform="translate('+r2(cx)+' '+r2(cy)+') rotate('+r2(rot)+')">'+
              '<ellipse rx="0.44" ry="0.28" fill="rgba(15,18,26,.72)" stroke="#111827" stroke-width="'+r2(Math.max(0.22,el.width*1.15))+'"/>'+
-             '<ellipse rx="0.44" ry="0.28" fill="none" stroke="'+el.color+'" stroke-width="'+r2(Math.max(0.14,el.width*0.82))+'"/>'+
-             '<path d="M-0.3 -0.17 A0.44 0.28 0 0 1 0.28 -0.19" fill="none" stroke="#ffffff" stroke-opacity="0.88" stroke-width="0.07" stroke-linecap="round"/></g>';
+             '<ellipse rx="0.44" ry="0.28" fill="none" stroke="'+c+'" stroke-width="'+r2(Math.max(0.14,el.width*0.82))+'"/>'+
+             '<path d="M-0.3 -0.17 A0.44 0.28 0 0 1 0.28 -0.19" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="0.05" stroke-linecap="round"/></g>';
         }
-        s+='<circle r="0.34" fill="#111827" stroke="'+el.color+'" stroke-width="0.14"/>'+
-           '<circle cx="'+x+'" cy="'+y+'" r="0.34" fill="#111827" stroke="'+el.color+'" stroke-width="0.14"/>';
+        s+='<circle r="0.34" fill="#111827" stroke="'+c+'" stroke-width="0.12"/>'+
+           '<circle cx="'+x+'" cy="'+y+'" r="0.34" fill="#111827" stroke="'+c+'" stroke-width="0.12"/>';
       }else{
         var dash = el.style==="dash" ? ' stroke-dasharray="0.9 0.6"' : "";
-        s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="'+el.color+'" stroke-width="'+el.width+'"'+dash+'/>';
+        s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="'+c+'" stroke-width="'+el.width+'"'+dash+'/>';
         if(el.style==="arrow"){
           var mx=x/2, my=y/2, px=-uy, py=ux;
           s+='<path d="M'+r2(mx+ux*0.8)+' '+r2(my+uy*0.8)+' L'+r2(mx-ux*0.5+px*0.55)+' '+r2(my-uy*0.5+py*0.55)+
-             ' L'+r2(mx-ux*0.5-px*0.55)+' '+r2(my-uy*0.5-py*0.55)+' Z" fill="'+el.color+'"/>';
+             ' L'+r2(mx-ux*0.5-px*0.55)+' '+r2(my-uy*0.5-py*0.55)+' Z" fill="'+c+'"/>';
         }
       }
       return s;
@@ -804,7 +779,7 @@ var ELEMENT_TYPES = {
 
   waymark: {
     label:"フィールドマーカー", category:"マーカー",
-    defaults:{mark:"A", color:"#ff3b30"},
+    defaults:{mark:"A", color:"#c25e58"},
     props:[ P("mark","記号","select",{options:["A","B","C","D","1","2","3","4"].map(function(m){return{value:m,label:m};})}),
             P_COLOR ],
     radius:function(){return 1.45;},
@@ -840,10 +815,10 @@ var ELEMENT_TYPES = {
   },
   text: {
     label:"テキスト", category:"マーカー",
-    defaults:{label:"テキスト", color:"#ffffff", size:1.5},
+    defaults:{label:"テキスト", color:"#e3e6ee", size:1.5},
     props:[ P_LABEL, P("size","文字サイズ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
     radius:function(el){return Math.max(1.2,(el.label||"").length*el.size*0.42);},
-    draw:function(el){ return centerText(el.label||"", el.size, el.color); }
+    draw:function(el){ return centerText(el.label||"", el.size, muteColor(el.color)); }
   }
 };
 
@@ -873,11 +848,11 @@ var PALETTE = [
   {type:"knockback", label:"ノックバック"},
   {type:"move_arrow", label:"移動矢印"},
   {type:"tether", label:"テザー／線"},
-  {type:"tether", label:"鎖", preset:{style:"chain",color:"#cbd5e1"}},
-  {type:"waymark", label:"マーカーA", preset:{mark:"A",color:"#ff3b30"}},
-  {type:"waymark", label:"マーカーB", preset:{mark:"B",color:"#ffd60a"}},
-  {type:"waymark", label:"マーカーC", preset:{mark:"C",color:"#0a84ff"}},
-  {type:"waymark", label:"マーカーD", preset:{mark:"D",color:"#bf5af2"}},
+  {type:"tether", label:"鎖", preset:{style:"chain",color:"#aeb6c4"}},
+  {type:"waymark", label:"マーカーA", preset:{mark:"A",color:"#c25e58"}},
+  {type:"waymark", label:"マーカーB", preset:{mark:"B",color:"#c9a94e"}},
+  {type:"waymark", label:"マーカーC", preset:{mark:"C",color:"#5b84b8"}},
+  {type:"waymark", label:"マーカーD", preset:{mark:"D",color:"#9278b8"}},
   {type:"marker_attack", label:"アタック"},
   {type:"marker_bind", label:"バインド"},
   {type:"marker_ignore", label:"禁止"},
@@ -1008,26 +983,26 @@ function syncUndoBtns(){
    描画
    ================================================================ */
 var WAYMARKS = [
-  {mark:"A", color:"#ff3b30", ang:-90}, {mark:"B", color:"#ffd60a", ang:0},
-  {mark:"C", color:"#0a84ff", ang:90},  {mark:"D", color:"#bf5af2", ang:180},
-  {mark:"1", color:"#ff3b30", ang:-45}, {mark:"2", color:"#ffd60a", ang:45},
-  {mark:"3", color:"#0a84ff", ang:135}, {mark:"4", color:"#bf5af2", ang:-135}
+  {mark:"A", color:"#c25e58", ang:-90}, {mark:"B", color:"#c9a94e", ang:0},
+  {mark:"C", color:"#5b84b8", ang:90},  {mark:"D", color:"#9278b8", ang:180},
+  {mark:"1", color:"#c25e58", ang:-45}, {mark:"2", color:"#c9a94e", ang:45},
+  {mark:"3", color:"#5b84b8", ang:135}, {mark:"4", color:"#9278b8", ang:-135}
 ];
 function arenaSVG(){
   var R = deck.arena.radius, s = "";
   var shape = deck.arena.shape==="square"
     ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"'
     : '<circle r="'+R+'"';
-  s += shape+' fill="#1a1f2c" stroke="#4a5578" stroke-width="0.28"/>';
+  s += shape+' fill="#1d212b" stroke="#454f66" stroke-width="0.28"/>';
   /* 5mごとの補助リング／グリッド */
   var g = "";
   for(var d=5; d<R; d+=5){
     g += deck.arena.shape==="square"
-      ? '<rect x="'+(-d)+'" y="'+(-d)+'" width="'+(d*2)+'" height="'+(d*2)+'" fill="none" stroke="#2b3247" stroke-width="0.09"/>'
-      : '<circle r="'+d+'" fill="none" stroke="#2b3247" stroke-width="0.09"/>';
+      ? '<rect x="'+(-d)+'" y="'+(-d)+'" width="'+(d*2)+'" height="'+(d*2)+'" fill="none" stroke="#2c3242" stroke-width="0.09"/>'
+      : '<circle r="'+d+'" fill="none" stroke="#2c3242" stroke-width="0.09"/>';
   }
-  g += '<line x1="'+(-R)+'" y1="0" x2="'+R+'" y2="0" stroke="#2b3247" stroke-width="0.09"/>'+
-       '<line x1="0" y1="'+(-R)+'" x2="0" y2="'+R+'" stroke="#2b3247" stroke-width="0.09"/>';
+  g += '<line x1="'+(-R)+'" y1="0" x2="'+R+'" y2="0" stroke="#2c3242" stroke-width="0.09"/>'+
+       '<line x1="0" y1="'+(-R)+'" x2="0" y2="'+R+'" stroke="#2c3242" stroke-width="0.09"/>';
   var clipId = "arenaClip";
   s += '<clipPath id="'+clipId+'">'+(deck.arena.shape==="square"
       ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"/>'
@@ -1037,14 +1012,14 @@ function arenaSVG(){
     WAYMARKS.forEach(function(w){
       var a = w.ang*Math.PI/180, rr = R-2.2;
       var x = Math.cos(a)*rr, y = Math.sin(a)*rr;
-      s += '<g transform="translate('+r2(x)+' '+r2(y)+')" opacity="0.92">'+drawWaymark(w.mark,w.color)+'</g>';
+      s += '<g transform="translate('+r2(x)+' '+r2(y)+')" opacity="0.88">'+drawWaymark(w.mark,w.color)+'</g>';
     });
   }
   if(deck.arena.compass){
     var dirs = [["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
     dirs.forEach(function(d){
       s += '<text x="'+(d[1]*(R+2.6))+'" y="'+(d[2]*(R+2.6))+'" text-anchor="middle" dominant-baseline="central" '+
-        'font-size="2" font-weight="900" fill="'+(d[0]==="N"?"#e8b34b":"#7d87a3")+'">'+d[0]+'</text>';
+        'font-size="2" font-weight="700" fill="'+(d[0]==="N"?"#c9a45c":"#7d87a3")+'">'+d[0]+'</text>';
     });
   }
   return s;
@@ -1061,18 +1036,18 @@ function selectionSVG(){
   var def = ELEMENT_TYPES[el.type];
   var rad = Math.max(1.4, def.radius(el)*(el.scale||1)) + 0.7;
   var s = '<g transform="translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+')">'+
-    '<circle r="'+r2(rad)+'" fill="none" stroke="#e8b34b" stroke-width="0.14" stroke-dasharray="0.7 0.5"/>'+
-    '<line x1="0" y1="'+(-rad)+'" x2="0" y2="'+(-rad-1.7)+'" stroke="#e8b34b" stroke-width="0.12"/>'+
-    '<circle class="handle" data-handle="rotate" cx="0" cy="'+(-rad-2.3)+'" r="0.95" fill="#e8b34b" stroke="#14161c" stroke-width="0.14"/>'+
-    '<text x="0" y="'+(-rad-2.3)+'" text-anchor="middle" dominant-baseline="central" font-size="1.15" fill="#14161c" font-weight="900" pointer-events="none">↻</text>'+
-    '<circle class="handle" data-handle="scale" cx="'+r2(rad*0.72)+'" cy="'+r2(rad*0.72)+'" r="0.95" fill="#4b8fe8" stroke="#14161c" stroke-width="0.14"/>'+
-    '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="900" pointer-events="none">⤢</text>'+
-    '<circle class="handle" data-handle="delete" cx="'+r2(-rad*0.72)+'" cy="'+r2(-rad*0.72)+'" r="0.95" fill="#e85d5d" stroke="#14161c" stroke-width="0.14"/>'+
-    '<text x="'+r2(-rad*0.72)+'" y="'+r2(-rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="900" pointer-events="none">×</text>';
+    '<circle r="'+r2(rad)+'" fill="none" stroke="#bfa06a" stroke-width="0.12" stroke-dasharray="0.7 0.5"/>'+
+    '<line x1="0" y1="'+(-rad)+'" x2="0" y2="'+(-rad-1.7)+'" stroke="#bfa06a" stroke-width="0.1"/>'+
+    '<circle class="handle" data-handle="rotate" cx="0" cy="'+(-rad-2.3)+'" r="0.95" fill="#bfa06a" stroke="#17191f" stroke-width="0.14"/>'+
+    '<text x="0" y="'+(-rad-2.3)+'" text-anchor="middle" dominant-baseline="central" font-size="1.15" fill="#17191f" font-weight="700" pointer-events="none">↻</text>'+
+    '<circle class="handle" data-handle="scale" cx="'+r2(rad*0.72)+'" cy="'+r2(rad*0.72)+'" r="0.95" fill="#6f8fb8" stroke="#17191f" stroke-width="0.14"/>'+
+    '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="700" pointer-events="none">⤢</text>'+
+    '<circle class="handle" data-handle="delete" cx="'+r2(-rad*0.72)+'" cy="'+r2(-rad*0.72)+'" r="0.95" fill="#c96a6a" stroke="#17191f" stroke-width="0.14"/>'+
+    '<text x="'+r2(-rad*0.72)+'" y="'+r2(-rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>';
   if(el.type==="tether"){
     s += '<circle class="handle" data-handle="end" cx="'+(el.dx*(el.scale||1))+'" cy="'+(el.dy*(el.scale||1))+
-      '" r="1.05" fill="#57c98a" stroke="#14161c" stroke-width="0.14"/>'+
-      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#14161c" font-weight="900" pointer-events="none">＋</text>';
+      '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
+      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>';
   }
   return s+"</g>";
 }
@@ -1096,8 +1071,8 @@ function thumbSVG(step){
   var R = deck.arena.radius, vb = R+3;
   var s = '<svg viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'" aria-hidden="true">';
   s += deck.arena.shape==="square"
-    ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>'
-    : '<circle r="'+R+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>';
+    ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" fill="#1d212b" stroke="#454f66" stroke-width="0.5"/>'
+    : '<circle r="'+R+'" fill="#1d212b" stroke="#454f66" stroke-width="0.5"/>';
   step.elements.forEach(function(el){ s += elementSVG(el,false); });
   return s+"</svg>";
 }
@@ -1351,7 +1326,7 @@ function renderProps(){
     var cur = findEl(selId);
     if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
     if(key==="mark" && cur){
-      var wm = {A:"#ef4444",B:"#facc15",C:"#38bdf8",D:"#a78bfa","1":"#ef4444","2":"#facc15","3":"#38bdf8","4":"#a78bfa"};
+      var wm = {A:"#c05f5f",B:"#c9a94e",C:"#6f9ab8",D:"#9a8ab8","1":"#c05f5f","2":"#c9a94e","3":"#6f9ab8","4":"#9a8ab8"};
       if(wm[v]){ cur.color = wm[v]; renderProps(); }
     }
     renderStage();
