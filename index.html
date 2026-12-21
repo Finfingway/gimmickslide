@@ -239,12 +239,6 @@ body.playing .edit-only{display:none !important}
     <button class="btn" id="btnRedo" title="やり直す (Ctrl+Y)">↪ 進む</button>
   </div>
   <div class="tb-sep edit-only"></div>
-  <div class="tb-group edit-only" role="group" aria-label="アリーナ形状">
-    <span style="color:var(--sub);font-size:12.5px;font-weight:700">アリーナ</span>
-    <button class="btn" id="btnArenaCircle" title="円形アリーナ">○ 円形</button>
-    <button class="btn" id="btnArenaSquare" title="四角アリーナ">□ 四角</button>
-  </div>
-  <div class="tb-sep edit-only"></div>
   <div class="tb-group edit-only">
     <button class="btn on" id="btnSnap" title="1mグリッドと中心線に吸着">スナップ</button>
     <button class="btn" id="btnNew">新規</button>
@@ -253,7 +247,6 @@ body.playing .edit-only{display:none !important}
   <div class="tb-group">
     <button class="btn" id="btnImport">インポート</button>
     <button class="btn" id="btnExport">エクスポート</button>
-    <button class="btn edit-only" id="btnJson">JSON貼付/コピー</button>
     <button class="btn" id="btnImage">画像書き出し</button>
     <button class="btn" id="btnHelp">使い方</button>
   </div>
@@ -1834,7 +1827,7 @@ function renderProps(){
         }
         renderProps();
       }
-      syncArenaBtns(); renderStage(); renderSteps();
+      renderStage(); renderSteps();
     });
     return;
   }
@@ -2233,20 +2226,8 @@ function blankDeck(){
 /* ================================================================
    全体描画・初期化
    ================================================================ */
-function syncArenaBtns(){
-  $("#btnArenaCircle").classList.toggle("on", deck.arena.shape!=="square");
-  $("#btnArenaSquare").classList.toggle("on", deck.arena.shape==="square");
-}
-function setArenaShape(shape){
-  if(deck.arena.shape===shape && !deck.arena.background) return;
-  pushUndo();
-  deck.arena.shape = shape;
-  deck.arena.background = "";
-  syncArenaBtns(); renderStage(); renderSteps(); renderProps(); autosave();
-}
 function renderAll(){
   $("#deckTitle").value = deck.title;
-  syncArenaBtns();
   renderPalette(); renderStage(); renderSteps(); renderProps(); syncUndoBtns();
 }
 function setPlaying(on){
@@ -2287,8 +2268,6 @@ function init(){
     curStep().note = this.value; autosave();
   });
 
-  $("#btnArenaCircle").addEventListener("click", function(){ setArenaShape("circle"); });
-  $("#btnArenaSquare").addEventListener("click", function(){ setArenaShape("square"); });
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
   $("#btnSnap").addEventListener("click", function(){
@@ -2312,26 +2291,6 @@ function init(){
   $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
   $("#fileInput").addEventListener("change", function(){
     importFile(this.files[0]); this.value="";
-  });
-  $("#btnJson").addEventListener("click", function(){
-    openModal('<h2>JSONの貼り付け／コピー</h2>'+
-      '<p>現在のスライドのデータです。コピーしてメンバーに渡したり、受け取ったデータを貼り付けて「読み込む」で取り込めます。</p>'+
-      '<textarea id="jsonText" spellcheck="false">'+esc(exportJSON())+'</textarea>'+
-      '<div class="modal-btns"><button class="btn" data-close>閉じる</button>'+
-      '<button class="btn" id="btnJsonCopy">コピー</button>'+
-      '<button class="btn primary" id="btnJsonLoad">貼り付け内容を読み込む</button></div>');
-    $("#btnJsonCopy").addEventListener("click", function(){
-      var ta = $("#jsonText"); ta.select();
-      var done = function(){ toast("JSONをコピーしました"); };
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(ta.value).then(done, function(){
-          document.execCommand("copy"); done();
-        });
-      }else{ document.execCommand("copy"); done(); }
-    });
-    $("#btnJsonLoad").addEventListener("click", function(){
-      if(importDeckText($("#jsonText").value)) closeModal();
-    });
   });
   $("#btnHelp").addEventListener("click", function(){
     openModal('<h2>使い方</h2>'+
