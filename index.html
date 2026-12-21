@@ -69,7 +69,8 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 }
 .pal-btn:hover{border-color:var(--accent)}
 .pal-btn.on{border-color:var(--accent); color:var(--accent); background:#2c2a20}
-.pal-btn svg{width:30px; height:30px; pointer-events:none; flex:none; overflow:hidden}
+.pal-btn{overflow:hidden}
+.pal-btn svg{width:30px; height:30px; max-width:30px; max-height:30px; display:block; pointer-events:none; flex:none; overflow:hidden}
 .pal-btn span:not(.del){max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .pen-settings{margin-top:6px}
 .pen-settings .prop-row label{flex-basis:44px}
@@ -202,9 +203,10 @@ body.playing .edit-only{display:none !important}
     overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;
     border-right:none; border-top:1px solid var(--line); padding:8px}
   #props{order:3; flex:1; min-height:0; overflow-y:auto; border-left:none; border-top:1px solid var(--line)}
-  #palette .panel-h{flex:none; align-self:center; writing-mode:vertical-rl; margin:0; letter-spacing:.14em}
-  .pal-grid{display:flex; gap:5px; flex:none}
-  .pal-btn{flex:0 0 64px; min-height:56px; touch-action:pan-x}
+  #palette>*{flex-shrink:0}
+  #palette .panel-h{flex:0 0 auto; min-width:20px; align-self:center; writing-mode:vertical-rl; margin:0; letter-spacing:.14em; text-align:center}
+  .pal-grid{display:flex; gap:5px; flex:0 0 auto}
+  .pal-btn{flex:0 0 64px; width:64px; min-width:64px; max-width:64px; min-height:56px; touch-action:pan-x}
   .pal-btn .del{display:block; width:26px; height:26px}
   .pen-settings{flex:none; display:flex; align-items:center; gap:6px; margin:0}
   #btnPenClear{margin-top:0; width:auto}
@@ -1564,7 +1566,7 @@ function paletteIcon(type, preset){
   if(type.indexOf("aoe_")===0) pad = Math.max(pad, 0.85);
   var vb = size + pad*2;
   var cx = (b[0]+b[2])/2, cy = (b[1]+b[3])/2;
-  return '<svg viewBox="'+r2(cx-vb/2)+' '+r2(cy-vb/2)+' '+r2(vb)+' '+r2(vb)+'" aria-hidden="true">'+
+  return '<svg width="30" height="30" viewBox="'+r2(cx-vb/2)+' '+r2(cy-vb/2)+' '+r2(vb)+' '+r2(vb)+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+
     def.draw(el,{icon:true})+'</svg>';
 }
 function renderPalette(){
@@ -1577,7 +1579,7 @@ function renderPalette(){
   var s = '<div class="panel-h">ツール</div>'+
     '<div class="pal-grid"><button class="pal-btn'+(penMode?" on":"")+'" id="btnPen" '+
     'title="ペンツール: フィールドをドラッグして自由に線を描く（もう一度押す／Escで終了）">'+
-    '<svg viewBox="-2 -2 4 4" aria-hidden="true">'+
+    '<svg width="30" height="30" viewBox="-2 -2 4 4" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'+
     '<path d="M-1.5 0.9 Q-0.8 -1.3 0 0 T1.5 -0.7" fill="none" stroke="currentColor" '+
     'stroke-width="0.32" stroke-linecap="round"/></svg><span>ペン</span></button></div>'+
     '<div class="pen-settings">'+
