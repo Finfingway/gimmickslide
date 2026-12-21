@@ -306,6 +306,17 @@ function shade(hex,amt){
   r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
   return "#"+((r<<16)|(g<<8)|b).toString(16).padStart(6,"0");
 }
+/* 2色を混ぜる（t=0でa、t=1でb。#rrggbb前提、それ以外はaを返す） */
+function mixHex(a,b,t){
+  var ma=/^#([0-9a-f]{6})$/i.exec(String(a||"")), mb=/^#([0-9a-f]{6})$/i.exec(String(b||""));
+  if(!ma||!mb) return a;
+  var na=parseInt(ma[1],16), nb=parseInt(mb[1],16), out=0;
+  for(var i=16;i>=0;i-=8){
+    var va=(na>>i)&255, vb=(nb>>i)&255;
+    out=(out<<8)|Math.round(va+(vb-va)*t);
+  }
+  return "#"+out.toString(16).padStart(6,"0");
+}
 var gradSeq=0;
 function radialGradDef(id,c,op){
   /* 中心は深く、縁に向かって明るく濃くなる予兆の質感 */
@@ -558,13 +569,32 @@ var ELEMENT_TYPES = {
 
   stack: {
     label:"頭割り", category:"ギミック",
-    defaults:{color:"#ffb000", r:3},
+    defaults:{color:"#ffd94d", r:3},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
-    radius:function(el){return el.r+2.2;},
+    radius:function(el){return el.r*1.1;},
     draw:function(el){
-      /* 頭割り: 地面リングに四方から黄色い矢印が収束する（ゲームの集合マーカー） */
-      var s=groundCircle(el.r, el.color, 0.1);
-      s+=chevronRing(el.r*1.08, el.color, true, 4, el.r*0.72, el.r*0.62);
+      /* 頭割り: 四方から中心へ向かう黄色い山形矢印＋中央の下向き矢印＋薄い接続リング。
+         真上視点のアイコニックな表現（確定デザイン stack-v1.svg の比率を半径にスケール） */
+      var R=el.r, c=el.color||"#ffd94d";
+      var gid="st"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="'+mixHex(c,"#ffffff",0.82)+'"/>'+
+        '<stop offset="0.55" stop-color="'+c+'"/>'+
+        '<stop offset="1" stop-color="'+mixHex(c,"#e07b00",0.45)+'"/></linearGradient></defs>';
+      s+='<circle r="'+r2(R)+'" fill="none" stroke="'+mixHex(c,"#d99000",0.3)+
+         '" stroke-opacity="0.35" stroke-width="'+r2(clamp(R*0.02,0.04,0.12))+'"/>';
+      /* 上向き基準の山形矢印を90度ずつ回して四方に置く（中心を指す） */
+      var hw=R*0.341, outer=R*1.083, notch=R*0.741, back=R*0.839, tip=R*0.498;
+      var d='M'+r2(-hw)+' '+r2(-outer)+' L0 '+r2(-notch)+' L'+r2(hw)+' '+r2(-outer)+
+            ' L'+r2(hw)+' '+r2(-back)+' L0 '+r2(-tip)+' L'+r2(-hw)+' '+r2(-back)+' Z';
+      for(var i=0;i<4;i++){
+        s+='<path d="'+d+'" fill="url(#'+gid+')" transform="rotate('+(i*90)+')"/>';
+      }
+      /* 中央の下向き矢印 */
+      var sw=R*0.107, top=-R*0.234, headW=R*0.234, headTip=R*0.254;
+      s+='<path d="M'+r2(-sw)+' '+r2(top)+' L'+r2(sw)+' '+r2(top)+' L'+r2(sw)+' 0 L'+
+         r2(headW)+' 0 L0 '+r2(headTip)+' L'+r2(-headW)+' 0 L'+r2(-sw)+' 0 Z" fill="'+
+         mixHex(c,"#e06a00",0.55)+'"/>';
       return s;
     }
   },
@@ -583,7 +613,7 @@ var ELEMENT_TYPES = {
   },
   tower: {
     label:"塔（タワー）", category:"ギミック",
-    defaults:{color:"#e08a3c", r:2.5, count:2},
+    defaults:{color:"#e08a3c", r:2.5, count:0},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
             P("count","必要人数","select",{options:[0,1,2,3,4].map(function(n){
               return{value:n,label:n===0?"表示なし":n+"人用"};})}), P_COLOR ],
@@ -592,7 +622,7 @@ var ELEMENT_TYPES = {
       /* 塔: 楕円の二重リングから白〜淡金色の光柱が正確に垂直に立つ。
          必要人数は右上のバッジで示す（0=表示なし、画像自体は人数で変えない） */
       var cNum=Math.round(Number(el.count));
-      var count=isFinite(cNum)?clamp(cNum,0,4):2;
+      var count=isFinite(cNum)?clamp(cNum,0,4):0;
       var r=el.r, ry=r*0.31;
       var gid="tw"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
       var s='<defs>'+
@@ -860,7 +890,7 @@ function normalizeDeck(raw){
       el.x = r2(Number(el.x)||0); el.y = r2(Number(el.y)||0);
       el.rotation = Number(el.rotation)||0;
       el.scale = clamp(Number(el.scale)||1, 0.1, 5);
-      if(el.type==="tower"){ var tc=Math.round(Number(el.count)); el.count = isFinite(tc)?clamp(tc,0,4):2; }
+      if(el.type==="tower"){ var tc=Math.round(Number(el.count)); el.count = isFinite(tc)?clamp(tc,0,4):0; }
       if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
       if(el.type==="marker_bind") el.num = clamp(Math.round(Number(el.num)||1), 1, 3);
       if(el.type==="marker_ignore") el.num = clamp(Math.round(Number(el.num)||1), 1, 2);
