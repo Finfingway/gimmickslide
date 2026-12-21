@@ -339,6 +339,62 @@ function centerText(txt,size,fill,dy){
     '" font-weight="900" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>';
 }
 
+
+/* FF14ターゲットマーカー風の描画ヘルパー（画像ではなくSVGで再現） */
+function markerNumText(num,x,y,size,fill){
+  return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
+    '" font-weight="900" fill="'+fill+'" style="paint-order:stroke" stroke="rgba(0,0,0,.65)" stroke-width="'+(size*0.22)+'">'+esc(String(num))+'</text>';
+}
+function drawAttackMarker(num){
+  /* 金色に光る六角形フレーム＋下の小さな突起 */
+  var d="M-0.52 -0.98 L0.52 -0.98 L1.02 -0.18 L0.72 0.62 L0.14 0.62 L-0.08 1.18 L-0.34 0.62 L-0.72 0.62 L-1.02 -0.18 Z";
+  return '<path d="'+d+'" fill="rgba(245,158,11,.28)" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="0.42" stroke-linejoin="round"/>'+
+    '<path d="'+d+'" fill="rgba(26,18,4,.78)" stroke="#fbbf24" stroke-width="0.17" stroke-linejoin="round"/>'+
+    '<path d="'+d+'" fill="none" stroke="#fff3c4" stroke-width="0.05" stroke-linejoin="round" transform="scale(0.88)"/>'+
+    markerNumText(num,0,-0.14,1.15,"#ffd84d");
+}
+function drawBindMarker(num){
+  /* 紫の鎖リンクが絡まる曲線＋右上の数字 */
+  var pts=[[-0.34,-0.82,25],[0.24,-0.58,-45],[-0.3,-0.2,35],[0.28,0.16,-35],[-0.26,0.54,30],[0.22,0.88,-25]];
+  var s='<path d="M-0.34 -0.82 C0.5 -0.7 0.55 -0.1 -0.3 -0.2 C-1 0 -0.7 0.7 0.22 0.88" fill="none" stroke="#a855f7" stroke-opacity="0.3" stroke-width="0.5" stroke-linecap="round"/>';
+  pts.forEach(function(p,i){
+    s+='<ellipse cx="0" cy="0" rx="0.4" ry="0.24" fill="rgba(40,16,64,.55)" stroke="'+(i%2?"#d8b4fe":"#c084fc")+
+       '" stroke-width="0.15" transform="translate('+p[0]+' '+p[1]+') rotate('+p[2]+')"/>';
+  });
+  return s+markerNumText(num,0.82,-0.88,0.66,"#e9d5ff");
+}
+function drawIgnoreMarker(num){
+  /* 赤い円に斜線（禁止マーク）＋右上の数字 */
+  return '<circle r="0.88" fill="rgba(60,8,12,.45)" stroke="#ef4444" stroke-opacity="0.32" stroke-width="0.46"/>'+
+    '<circle r="0.88" fill="none" stroke="#f87171" stroke-width="0.2"/>'+
+    '<line x1="-0.62" y1="0.62" x2="0.62" y2="-0.62" stroke="#f87171" stroke-width="0.2" stroke-linecap="round"/>'+
+    markerNumText(num,0.95,-0.92,0.66,"#fecdd3");
+}
+function drawShapeMarker(shape){
+  /* 青白く光るネオン風の輪郭（四角／円／十字／三角） */
+  var glow='stroke="#38bdf8" stroke-opacity="0.35" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  var main='stroke="#d9f2ff" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  if(shape==="□"){
+    return '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" '+glow+' stroke-width="0.44"/>'+
+      '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" '+main+' stroke-width="0.17"/>'+
+      '<rect x="-0.6" y="-0.6" width="1.2" height="1.2" rx="0.16" '+main+' stroke-width="0.11"/>';
+  }
+  if(shape==="×"){
+    var d="M-0.78 -0.78 L0.78 0.78 M0.78 -0.78 L-0.78 0.78";
+    return '<path d="'+d+'" '+glow+' stroke-width="0.56"/>'+
+      '<path d="'+d+'" '+main+' stroke-width="0.26"/>';
+  }
+  if(shape==="△"){
+    var t="M0 -1.02 L0.95 0.72 L-0.95 0.72 Z", t2="M0 -0.52 L0.5 0.42 L-0.5 0.42 Z";
+    return '<path d="'+t+'" '+glow+' stroke-width="0.44"/>'+
+      '<path d="'+t+'" '+main+' stroke-width="0.17"/>'+
+      '<path d="'+t2+'" '+main+' stroke-width="0.1"/>';
+  }
+  return '<circle r="0.95" '+glow+' stroke-width="0.44"/>'+
+    '<circle r="0.95" '+main+' stroke-width="0.17"/>'+
+    '<circle r="0.64" '+main+' stroke-width="0.11"/>';
+}
+
 /* ================================================================
    要素タイプ・レジストリ
    draw(el) は要素ローカル座標（中心原点・メートル）でSVG文字列を返す。
@@ -598,27 +654,33 @@ var ELEMENT_TYPES = {
         centerText(el.mark,1.25,el.color);
     }
   },
-  marker_num: {
-    label:"攻撃マーカー（数字）", category:"マーカー",
-    defaults:{num:1, color:"#f97316"},
-    props:[ P("num","数字","select",{options:[1,2,3,4,5,6,7,8].map(function(n){return{value:n,label:String(n)};})}),
-            P_COLOR ],
-    radius:function(){return 1.2;},
-    draw:function(el){
-      return '<path d="M0 -1.25 L1.05 0.75 L-1.05 0.75 Z" fill="'+el.color+'" stroke="#fff" stroke-width="0.1"/>'+
-        centerText(String(el.num),1.05,"#fff",0.28);
-    }
+  marker_attack: {
+    label:"アタックマーカー", category:"マーカー",
+    defaults:{num:1},
+    props:[ P("num","数字","select",{options:[1,2,3,4,5].map(function(n){return{value:n,label:String(n)};})}) ],
+    radius:function(){return 1.25;},
+    draw:function(el){ return drawAttackMarker(clamp(Math.round(Number(el.num)||1),1,5)); }
+  },
+  marker_bind: {
+    label:"バインドマーカー", category:"マーカー",
+    defaults:{num:1},
+    props:[ P("num","数字","select",{options:[1,2,3].map(function(n){return{value:n,label:String(n)};})}) ],
+    radius:function(){return 1.25;},
+    draw:function(el){ return drawBindMarker(clamp(Math.round(Number(el.num)||1),1,3)); }
+  },
+  marker_ignore: {
+    label:"禁止マーカー", category:"マーカー",
+    defaults:{num:1},
+    props:[ P("num","数字","select",{options:[1,2].map(function(n){return{value:n,label:String(n)};})}) ],
+    radius:function(){return 1.3;},
+    draw:function(el){ return drawIgnoreMarker(clamp(Math.round(Number(el.num)||1),1,2)); }
   },
   marker_shape: {
     label:"○×△□マーカー", category:"マーカー",
-    defaults:{shape:"○", color:"#38bdf8"},
-    props:[ P("shape","形","select",{options:["○","×","△","□"].map(function(m){return{value:m,label:m};})}),
-            P_COLOR ],
+    defaults:{shape:"○"},
+    props:[ P("shape","形","select",{options:["○","×","△","□"].map(function(m){return{value:m,label:m};})}) ],
     radius:function(){return 1.2;},
-    draw:function(el){
-      return '<circle r="1.1" fill="#14161c" fill-opacity="0.72" stroke="'+el.color+'" stroke-width="0.16"/>'+
-        centerText(el.shape,1.3,el.color);
-    }
+    draw:function(el){ return drawShapeMarker(el.shape); }
   },
   marker_stop: {
     label:"拘束・止まれ", category:"マーカー",
@@ -685,12 +747,13 @@ var PALETTE = [
   {type:"waymark", label:"マーカーB", preset:{mark:"B",color:"#facc15"}},
   {type:"waymark", label:"マーカーC", preset:{mark:"C",color:"#38bdf8"}},
   {type:"waymark", label:"マーカーD", preset:{mark:"D",color:"#a78bfa"}},
-  {type:"marker_num", label:"攻撃1", preset:{num:1}},
-  {type:"marker_num", label:"攻撃2", preset:{num:2}},
+  {type:"marker_attack", label:"アタック"},
+  {type:"marker_bind", label:"バインド"},
+  {type:"marker_ignore", label:"禁止"},
   {type:"marker_shape", label:"○", preset:{shape:"○"}},
-  {type:"marker_shape", label:"×", preset:{shape:"×",color:"#ef4444"}},
-  {type:"marker_shape", label:"△", preset:{shape:"△",color:"#facc15"}},
-  {type:"marker_shape", label:"□", preset:{shape:"□",color:"#57c98a"}},
+  {type:"marker_shape", label:"×", preset:{shape:"×"}},
+  {type:"marker_shape", label:"△", preset:{shape:"△"}},
+  {type:"marker_shape", label:"□", preset:{shape:"□"}},
   {type:"marker_stop", label:"止まれ"},
   {type:"badge", label:"バッジ"},
   {type:"text", label:"テキスト"}
@@ -729,7 +792,10 @@ function normalizeDeck(raw){
             radius: clamp(Number(raw.arena && raw.arena.radius)||20, 8, 24),
             waymarks: !raw.arena || raw.arena.waymarks!==false,
             compass: !raw.arena || raw.arena.compass!==false },
-    customElements: Array.isArray(raw.customElements) ? raw.customElements.filter(function(c){
+    customElements: Array.isArray(raw.customElements) ? raw.customElements.map(function(c){
+      if(c && c.type==="marker_num") c=Object.assign({},c,{type:"marker_attack"});
+      return c;
+    }).filter(function(c){
       return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
     steps: []
   };
@@ -738,6 +804,7 @@ function normalizeDeck(raw){
     var step = { title: typeof s.title==="string"?s.title:"",
                  note: typeof s.note==="string"?s.note:"", elements:[] };
     (Array.isArray(s.elements)?s.elements:[]).forEach(function(e){
+      if(e && e.type==="marker_num") e=Object.assign({},e,{type:"marker_attack"});
       if(!e || !ELEMENT_TYPES[e.type]) return;
       var el = makeElement(e.type, null, Number(e.x)||0, Number(e.y)||0);
       for(var k in e){ if(k!=="id" && k!=="type") el[k]=e[k]; }
@@ -746,6 +813,9 @@ function normalizeDeck(raw){
       el.rotation = Number(el.rotation)||0;
       el.scale = clamp(Number(el.scale)||1, 0.1, 5);
       if(el.type==="tower") el.count = clamp(Math.round(Number(el.count)||1), 1, 4);
+      if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
+      if(el.type==="marker_bind") el.num = clamp(Math.round(Number(el.num)||1), 1, 3);
+      if(el.type==="marker_ignore") el.num = clamp(Math.round(Number(el.num)||1), 1, 2);
       step.elements.push(el);
     });
     d.steps.push(step);
@@ -1468,7 +1538,8 @@ function init(){
       'stack{r} spread{r} tower{r,count} gaze{r}\n'+
       'knockback{length} move_arrow{length,width}\n'+
       'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
-      'waymark{mark} marker_num{num} marker_shape{shape}\n'+
+      'waymark{mark} marker_attack{num:1-5} marker_bind{num:1-3}\n'+
+      'marker_ignore{num:1-2} marker_shape{shape}\n'+
       'marker_stop{label} badge{label} text{label,size}\n'+
       '共通: id,type,x,y,rotation(度,時計回り),scale</pre>'+
       '<p>扇・直線・半面・矢印は初期状態で北（上）向きです。<code>rotation</code> で向きを変えます。</p>'+
