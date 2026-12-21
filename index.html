@@ -170,6 +170,8 @@ body.playing .edit-only{display:none !important}
 #modal p,#modal li{line-height:1.75; font-size:13.5px; color:#ccd1de}
 #modal code{background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:12px}
 #modal pre{background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:12px; overflow-x:auto; font-size:12px; line-height:1.6}
+#modal .export-img{width:100%; height:auto; border:1px solid var(--line); border-radius:9px; display:block; margin:8px 0}
+#modal .export-item{margin-bottom:18px}
 #modal textarea{width:100%; min-height:130px; background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:10px; font-size:12px}
 .modal-btns{display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap}
 #toast{
@@ -188,12 +190,23 @@ body.playing .edit-only{display:none !important}
 
 /* ---------- mobile ---------- */
 @media (max-width:900px){
-  #main{display:flex; flex-direction:column; overflow-y:auto; min-height:0}
+  /* スマホ: アリーナとパレットを同時に見えるよう、パレットは横スクロールの帯にする。
+     要素はタップで中央に追加（ドラッグ配置はPC向け）。プロパティは残りの領域でスクロール */
+  #main{display:flex; flex-direction:column; overflow:hidden; min-height:0}
   #stageWrap{order:1; flex:none}
-  #palette{order:2; flex:none; border-right:none; border-top:1px solid var(--line); overflow:visible}
-  #props{order:3; flex:none; border-left:none; border-top:1px solid var(--line); overflow:visible}
-  .pal-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
-  #stage{width:min(94vw, 540px)}
+  #palette{order:2; flex:none; display:flex; align-items:stretch; gap:8px;
+    overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;
+    border-right:none; border-top:1px solid var(--line); padding:8px}
+  #props{order:3; flex:1; min-height:0; overflow-y:auto; border-left:none; border-top:1px solid var(--line)}
+  #palette .panel-h{flex:none; align-self:center; writing-mode:vertical-rl; margin:0; letter-spacing:.14em}
+  .pal-grid{display:flex; gap:5px; flex:none}
+  .pal-btn{flex:0 0 64px; min-height:56px; touch-action:pan-x}
+  .pal-btn .del{display:block; width:26px; height:26px}
+  .pen-settings{flex:none; display:flex; align-items:center; gap:6px; margin:0}
+  .pen-settings .prop-row{margin:0}
+  .pal-hint{flex:0 0 150px; margin:0; align-self:center}
+  #stage{width:min(94vw, 46dvh, 540px)}
+  #stepNote{min-height:36px}
   #stageBox{flex:none; padding:6px}
   #toolbar{gap:6px; padding:8px}
   #deckTitle{flex:1 1 150px; width:auto; min-width:0}
@@ -234,6 +247,7 @@ body.playing .edit-only{display:none !important}
     <button class="btn" id="btnImport">インポート</button>
     <button class="btn" id="btnExport">エクスポート</button>
     <button class="btn edit-only" id="btnJson">JSON貼付/コピー</button>
+    <button class="btn" id="btnImage">画像書き出し</button>
     <button class="btn" id="btnHelp">使い方</button>
   </div>
   <button class="btn primary" id="btnPlay">▶ 再生</button>
@@ -991,6 +1005,8 @@ var selId = null;
 var snapOn = true;
 var playing = false;
 var penMode = false;       // ペンツール使用中は要素ドラッグより描画を優先する
+/* タッチデバイスではハンドル・要素の当たり判定を広げる（見た目は変えない） */
+var coarsePointer = !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches);
 var penColor = "#ffffff";  // 次に描く線の色
 var penWidth = 0.35;       // 次に描く線の太さ(m)
 var undoStack = [], redoStack = [];
@@ -1204,7 +1220,23 @@ function elementSVG(el, interactive){
   var def = ELEMENT_TYPES[el.type];
   if(!def) return "";
   var t = 'translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+') scale('+(el.scale||1)+')';
-  return '<g class="el" '+(interactive?'data-id="'+el.id+'"':"")+' transform="'+t+'">'+def.draw(el)+'</g>';
+  var hit = "";
+  if(interactive && coarsePointer && el.type!=="pen"){
+    /* タッチ用: 小さい要素でもタップで選べるよう、見えない当たり判定を広げる */
+    if(el.type==="tether" || el.type==="move_arrow"){
+      hit = '<line x1="0" y1="0" x2="'+r2(Number(el.dx)||0)+'" y2="'+r2(Number(el.dy)||0)+
+        '" stroke="rgba(0,0,0,0)" stroke-width="3.4" stroke-linecap="round"/>';
+    }else{
+      hit = '<circle r="'+r2(Math.max(def.radius(el),2.3))+'" fill="rgba(0,0,0,0)"/>';
+    }
+  }
+  return '<g class="el" '+(interactive?'data-id="'+el.id+'"':"")+' transform="'+t+'">'+hit+def.draw(el)+'</g>';
+}
+/* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
+function handleHit(name,cx,cy){
+  if(!coarsePointer) return "";
+  return '<circle class="handle" data-handle="'+name+'" cx="'+r2(cx)+'" cy="'+r2(cy)+
+    '" r="1.9" fill="rgba(0,0,0,0)"/>';
 }
 function selectionSVG(){
   if(playing || !selId) return "";
@@ -1227,7 +1259,8 @@ function selectionSVG(){
       '<text x="'+r2(ex)+'" y="'+r2(ey)+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
       '<circle class="handle" data-handle="delete" cx="'+r2(delx)+'" cy="'+r2(dely)+
       '" r="0.95" fill="#c96a6a" stroke="#17191f" stroke-width="0.14"/>'+
-      '<text x="'+r2(delx)+'" y="'+r2(dely)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>';
+      '<text x="'+r2(delx)+'" y="'+r2(dely)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>'+
+      handleHit("start",el.x,el.y)+handleHit("end",ex,ey)+handleHit("delete",delx,dely);
   }
   var rad = Math.max(1.4, def.radius(el)*(el.scale||1)) + 0.7;
   var s = '<g transform="translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+')">'+
@@ -1239,10 +1272,13 @@ function selectionSVG(){
     '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="700" pointer-events="none">⤢</text>'+
     '<circle class="handle" data-handle="delete" cx="'+r2(-rad*0.72)+'" cy="'+r2(-rad*0.72)+'" r="0.95" fill="#c96a6a" stroke="#17191f" stroke-width="0.14"/>'+
     '<text x="'+r2(-rad*0.72)+'" y="'+r2(-rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>';
+  s += handleHit("rotate",0,-rad-2.3)+handleHit("scale",rad*0.72,rad*0.72)+
+       handleHit("delete",-rad*0.72,-rad*0.72);
   if(el.type==="tether"){
     s += '<circle class="handle" data-handle="end" cx="'+(el.dx*(el.scale||1))+'" cy="'+(el.dy*(el.scale||1))+
       '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
-      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>';
+      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
+      handleHit("end",el.dx*(el.scale||1),el.dy*(el.scale||1));
   }
   return s+"</g>";
 }
@@ -1441,9 +1477,15 @@ function attachPaletteDrag(btn, getItem){
     function onMove(e){
       if(Math.hypot(e.clientX-startX,e.clientY-startY)>7) moved=true;
     }
+    function onCancel(){
+      window.removeEventListener("pointermove",onMove);
+      window.removeEventListener("pointerup",onUp);
+      window.removeEventListener("pointercancel",onCancel);
+    }
     function onUp(e){
       window.removeEventListener("pointermove",onMove);
       window.removeEventListener("pointerup",onUp);
+      window.removeEventListener("pointercancel",onCancel);
       var item = getItem(); if(!item) return;
       var p = clientToStage(e.clientX,e.clientY);
       if(moved && p.inside){
@@ -1455,6 +1497,7 @@ function attachPaletteDrag(btn, getItem){
     }
     window.addEventListener("pointermove",onMove);
     window.addEventListener("pointerup",onUp);
+    window.addEventListener("pointercancel",onCancel);
   });
 }
 
@@ -1784,6 +1827,104 @@ function importFile(file){
   reader.readAsText(file);
 }
 
+/* ================================================================
+   画像書き出し（ステップをPNG化。外部ライブラリなし）
+   アリーナ＋要素＋タイトル／説明を1枚のSVGに組み、canvasでPNGにする。
+   ================================================================ */
+function wrapNoteLines(text, maxUnits){
+  var lines = [];
+  String(text||"").split("\n").forEach(function(para){
+    var line = "", units = 0;
+    for(var i=0;i<para.length;i++){
+      var ch = para[i], u = ch.charCodeAt(0) < 128 ? 0.5 : 1;
+      if(units + u > maxUnits && line){ lines.push(line); line = ""; units = 0; }
+      line += ch; units += u;
+    }
+    lines.push(line);
+  });
+  while(lines.length && lines[lines.length-1]==="") lines.pop();
+  return lines.slice(0, 12);
+}
+function stepImageSVG(step, idx){
+  var W = 1200, arenaSize = 1120, headerH = 118;
+  var noteLines = wrapNoteLines(step.note, 34);
+  var noteH = noteLines.length ? noteLines.length*42 + 34 : 18;
+  var H = headerH + arenaSize + noteH + 34;
+  var vb = deck.arena.radius + 5;
+  var title = (idx+1) + ". " + (step.title || ("ステップ"+(idx+1)));
+  if(title.length > 42) title = title.slice(0,42) + "…";
+  var s = '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+
+    '" viewBox="0 0 '+W+' '+H+'" font-family="\'Noto Sans JP\',sans-serif">';
+  s += '<rect width="'+W+'" height="'+H+'" fill="#14161c"/>';
+  s += '<text x="48" y="44" font-size="27" fill="#9aa3b8">'+esc(deck.title||"ギミックスライド")+'</text>';
+  s += '<text x="48" y="96" font-size="44" font-weight="700" fill="#e8eaf2">'+esc(title)+'</text>';
+  s += '<svg x="40" y="'+headerH+'" width="'+arenaSize+'" height="'+arenaSize+
+    '" viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'">';
+  s += arenaSVG();
+  step.elements.forEach(function(el){ s += elementSVG(el,false); });
+  s += '</svg>';
+  noteLines.forEach(function(line,i){
+    s += '<text x="48" y="'+(headerH+arenaSize+48+i*42)+
+      '" font-size="32" fill="#c2c8d6">'+esc(line)+'</text>';
+  });
+  s += '<text x="'+(W-48)+'" y="'+(H-14)+'" text-anchor="end" font-size="19" fill="#9aa3b8">'+
+    'ギミックスライド（非公式ファンツール） © SQUARE ENIX</text>';
+  s += '</svg>';
+  return {svg:s, width:W, height:H};
+}
+function svgToPngDataUrl(img, cb){
+  var blob = new Blob([img.svg], {type:"image/svg+xml;charset=utf-8"});
+  var url = URL.createObjectURL(blob);
+  var image = new Image();
+  image.onload = function(){
+    try{
+      var canvas = document.createElement("canvas");
+      canvas.width = img.width; canvas.height = img.height;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#14161c"; ctx.fillRect(0,0,img.width,img.height);
+      ctx.drawImage(image,0,0,img.width,img.height);
+      URL.revokeObjectURL(url);
+      cb(canvas.toDataURL("image/png"));
+    }catch(e){ URL.revokeObjectURL(url); cb(null); }
+  };
+  image.onerror = function(){ URL.revokeObjectURL(url); cb(null); };
+  image.src = url;
+}
+function openImageExport(){
+  openModal('<h2>画像書き出し</h2>'+
+    '<p>ステップをPNG画像にします。スマホでは画像を長押しで保存できます。</p>'+
+    '<div class="modal-btns" style="justify-content:flex-start">'+
+    '<button class="btn primary" id="btnImgOne">このステップ</button>'+
+    '<button class="btn" id="btnImgAll">全ステップ（'+deck.steps.length+'枚）</button></div>'+
+    '<div id="imgExportList"></div>'+
+    '<div class="modal-btns"><button class="btn" data-close>閉じる</button></div>');
+  function generate(indices){
+    var list = $("#imgExportList");
+    list.innerHTML = "<p>生成中…</p>";
+    var base = (deck.title||"gimmickslide").replace(/[\\/:*?"<>|]/g,"_");
+    var done = 0, html = "";
+    indices.forEach(function(idx){
+      svgToPngDataUrl(stepImageSVG(deck.steps[idx], idx), function(dataUrl){
+        done++;
+        if(dataUrl){
+          var name = base + "-step" + (idx+1) + ".png";
+          html += '<div class="export-item"><img class="export-img" src="'+dataUrl+
+            '" alt="ステップ'+(idx+1)+'の画像">'+
+            '<a class="btn" href="'+dataUrl+'" download="'+esc(name)+'">ステップ'+(idx+1)+'を保存</a></div>';
+        }else{
+          html += "<p>ステップ"+(idx+1)+"の生成に失敗しました。</p>";
+        }
+        if(done === indices.length) list.innerHTML = html;
+      });
+    });
+  }
+  $("#btnImgOne").addEventListener("click", function(){ generate([stepIdx]); });
+  $("#btnImgAll").addEventListener("click", function(){
+    generate(deck.steps.map(function(_,i){ return i; }));
+  });
+  generate([stepIdx]);
+}
+
 function blankDeck(){
   return normalizeDeck({
     title:"新しいギミック",
@@ -1868,6 +2009,7 @@ function init(){
     });
   });
   $("#btnExport").addEventListener("click", downloadDeck);
+  $("#btnImage").addEventListener("click", openImageExport);
   $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
   $("#fileInput").addEventListener("change", function(){
     importFile(this.files[0]); this.value="";
@@ -1894,52 +2036,14 @@ function init(){
   });
   $("#btnHelp").addEventListener("click", function(){
     openModal('<h2>使い方</h2>'+
-      '<p>ギミックスライドは、FF14のギミック処理を図解スライドにできるツールです。'+
-      'アカウント登録やログインは不要で、作ったスライドはファイルとして保存・配布できます。</p>'+
-      '<h2>要素を置く</h2>'+
       '<ul>'+
-      '<li>左のパレットで要素をクリックするとフィールド中央に追加されます。フィールドへ直接ドラッグして好きな位置に置くこともできます。</li>'+
-      '<li>置いた要素はドラッグで移動できます。クリックで選択すると、黄色ハンドルで回転、青ハンドルで大きさ変更、赤い×ハンドルで削除ができます。</li>'+
-      '<li>テザーは緑ハンドルで端点、移動矢印は緑ハンドルで両端を自由に動かせます。</li>'+
-      '<li>要素を選択すると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更もここからできます。</li>'+
-      '<li>よく使う要素は、右パネルの「パレットに保存」で名前を付けて保存しておくと、次からワンクリックで置けます。</li>'+
-      '<li>上の「アリーナ ○円形／□四角」でフィールドの形を切り替えられます。何も選択していないときは、右パネルでフィールドの大きさやマーカー表示も変えられます。</li>'+
-      '<li>「スナップ」をONにすると、要素が1m単位と中心線に吸着して、きれいに揃えやすくなります。</li>'+
-      '</ul>'+
-      '<h2>ペンツール</h2>'+
-      '<ul>'+
-      '<li>左パレット上部の「ペン」を押す（またはPキー）とペンツールになります。フィールドをドラッグすると自由に線が描けます。</li>'+
-      '<li>色と太さは「ペン」の下で変更できます。描いた線を選択して右パネルで色・太さを変えることもできます。</li>'+
-      '<li>描いた線は通常の要素と同じように、クリックで選択して移動・削除できます。「戻す」でも消せます。</li>'+
-      '<li>ペンを終了するには、もう一度「ペン」を押すかEscキーを押してください。ペン使用中は要素のドラッグ移動はできません。</li>'+
-      '</ul>'+
-      '<h2>ステップを作る</h2>'+
-      '<ul>'+
-      '<li>下の一覧がステップ（スライドの1枚）です。クリックで切り替えられます。</li>'+
-      '<li>「＋配置引き継ぎ」は今の配置をコピーして次のステップを作ります。少しずつ動かしていく図解はこれが便利です。「＋空ステップ」は何も置いていないステップを追加します。</li>'+
-      '<li>各ステップにはタイトルと説明文を付けられます。フィールドの下の欄に書いてください。</li>'+
-      '<li>ステップの複製・左右への移動・削除は、下の一覧の右側のボタンからできます。</li>'+
-      '</ul>'+
-      '<h2>再生する</h2>'+
-      '<ul>'+
-      '<li>「▶ 再生」を押すと編集用の表示が消えて、スライドだけの表示になります。</li>'+
-      '<li>「前へ／次へ」ボタンか矢印キーでステップを送れます。Escキーか「編集に戻る」で編集画面に戻ります。</li>'+
-      '</ul>'+
-      '<h2>保存・読み込み・配布</h2>'+
-      '<ul>'+
-      '<li>編集中の内容はこのブラウザに自動保存されます。ページを閉じても、次に開いたときに続きから編集できます。</li>'+
-      '<li>「エクスポート」を押すと、スライド全体が1つのファイルとしてダウンロードされます。このファイルをメンバーに渡してください。</li>'+
-      '<li>受け取った人は「インポート」でファイルを選ぶか、ファイルをこのページにドラッグ＆ドロップすると開けます。</li>'+
-      '<li>「JSON貼付/コピー」は、ファイルではなく文字列としてスライドを受け渡ししたいときに使います。</li>'+
-      '<li>スライドの内容がサーバーに送信されることはありません。保存されるのは自分のブラウザ内と、書き出したファイルだけです。</li>'+
-      '</ul>'+
-      '<h2>ショートカット</h2>'+
-      '<ul>'+
-      '<li>Deleteキー: 選択中の要素を削除</li>'+
-      '<li>Ctrl+D: 選択中の要素を複製</li>'+
-      '<li>Ctrl+Z / Ctrl+Y: 戻す／進む</li>'+
-      '<li>Pキー: ペンツールのON/OFF、Escキー: ペン終了・選択解除</li>'+
-      '<li>矢印キー: 選択中の要素を移動（再生中はステップ送り）</li>'+
+      '<li>パレットの要素をクリック（スマホはタップ）で中央に追加、ドラッグで好きな位置へ。置いた要素はドラッグで移動、ハンドルで回転・拡縮・削除、右パネルで色などを編集。</li>'+
+      '<li>ペン（Pキー）で自由に線が描けます。Escで終了。</li>'+
+      '<li>ステップは下部で追加・複製・並べ替え。各ステップにタイトルと説明文を付けられます。</li>'+
+      '<li>「▶ 再生」でスライド表示。矢印キー／ボタンでステップ送り。</li>'+
+      '<li>編集内容はブラウザに自動保存。「エクスポート／インポート」でファイルとして配布、「画像書き出し」でPNG保存（スマホは長押し保存）。</li>'+
+      '<li>スマホではパレットは横スクロール。要素をタップすると中央に追加されます。</li>'+
+      '<li>ショートカット: Delete=削除、Ctrl+D=複製、Ctrl+Z/Y=戻す／進む。</li>'+
       '</ul>'+
       '<div class="modal-btns"><button class="btn primary" data-close>閉じる</button></div>');
   });
