@@ -663,7 +663,7 @@ var ELEMENT_TYPES = {
          ' stroke-width="'+r2(R*0.015)+'"/>';
       /* 中央の赤いコア＋白い照準ブラケット＋中心の白点 */
       s+='<circle r="'+r2(R*0.697)+'" fill="url(#'+gid+'c)"/>';
-      var b1=R*0.288, b2=R*0.197, b3=R*0.091;
+      var b1=R*0.288, b2=R*0.288, b3=R*0.091; /* 照準ブラケットは正方形 */
       s+='<g fill="none" stroke="#ffffff" stroke-width="'+r2(R*0.053)+'">'+
          '<path d="M'+r2(-b1)+' '+r2(-b3)+' L'+r2(-b1)+' '+r2(-b2)+' L'+r2(-b3)+' '+r2(-b2)+'"/>'+
          '<path d="M'+r2(b3)+' '+r2(-b2)+' L'+r2(b1)+' '+r2(-b2)+' L'+r2(b1)+' '+r2(-b3)+'"/>'+
