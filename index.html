@@ -847,8 +847,10 @@ var ELEMENT_TYPES = {
     }
   },
   tether: {
-    label:"テザー／線", category:"ギミック",
-    defaults:{color:"#facc15", dx:8, dy:0, style:"line", width:0.28},
+    label:"テザー／鎖", category:"ギミック",
+    /* x,y が始点、dx,dy が終点へのオフセット（二点指定）。
+       テザーは明るいオレンジの線、鎖は深い赤のリンクで見分ける */
+    defaults:{color:"#ff8c1a", dx:8, dy:0, style:"line", width:0.28},
     props:[ P("style","種類","select",{options:[
               {value:"line",label:"線"},{value:"chain",label:"鎖"},
               {value:"arrow",label:"矢印付き線"},{value:"dash",label:"破線"}]}),
@@ -858,13 +860,17 @@ var ELEMENT_TYPES = {
       var x=el.dx, y=el.dy, len=Math.hypot(x,y)||1, ux=x/len, uy=y/len;
       var s="";
       if(el.style==="chain"){
-        /* 鎖: 楕円リンクが交互に向きを変えて連なる */
+        /* 鎖: 深い赤の楕円リンクが交互に向きを変えて連なる。
+           下に薄い赤線を通し、線としても読み取れるようにする */
         var ang=Math.atan2(uy,ux)*180/Math.PI;
         var n=Math.max(2,Math.round(len/0.72));
+        s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="'+el.color+
+           '" stroke-width="'+r2(Math.max(0.14,el.width*0.55))+
+           '" stroke-linecap="round" opacity="0.4"/>';
         for(var i=0;i<n;i++){
           var cx=ux*len*(i+0.5)/n, cy=uy*len*(i+0.5)/n;
-          s+='<ellipse cx="0" cy="0" rx="0.46" ry="0.29" fill="none" stroke="'+el.color+
-             '" stroke-width="'+r2(Math.max(0.13,el.width*0.8))+
+          s+='<ellipse class="chain-link" cx="0" cy="0" rx="0.46" ry="0.29" fill="none" stroke="'+el.color+
+             '" stroke-width="'+r2(Math.max(0.17,el.width*0.85))+
              '" transform="translate('+r2(cx)+' '+r2(cy)+') rotate('+r2(ang+(i%2?90:0))+')"/>';
         }
       }else{
@@ -979,8 +985,8 @@ var PALETTE = [
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
   {type:"move_arrow", label:"移動矢印"},
-  {type:"tether", label:"テザー／線"},
-  {type:"tether", label:"鎖", preset:{style:"chain",color:"#aeb6c4"}},
+  {type:"tether", label:"テザー"},
+  {type:"tether", label:"鎖", preset:{style:"chain",color:"#c1272d",width:0.42}},
   {type:"waymark", label:"マーカーA", preset:{mark:"A",color:"#ff3b30"}},
   {type:"waymark", label:"マーカーB", preset:{mark:"B",color:"#ffd60a"}},
   {type:"waymark", label:"マーカーC", preset:{mark:"C",color:"#0a84ff"}},
@@ -1061,6 +1067,25 @@ function sanitizePenPoints(points){
   }
   return out.length ? out : [[0,0]];
 }
+/* 旧デフォルト色の鎖（灰）・テザー（黄）を新デフォルト（深い赤／明るいオレンジ）へ。
+   ユーザーが変えた色はそのまま残す。回転・拡縮は二点形式へ畳み込む */
+function normalizeTetherProps(props){
+  var p=Object.assign({},props||{});
+  var styles=["line","chain","arrow","dash"];
+  if(styles.indexOf(p.style)<0) p.style="line";
+  var c=String(p.color||"").toLowerCase();
+  if(p.style==="chain" && (c==="#aeb6c4" || !c)) p.color="#c1272d";
+  if(p.style!=="chain" && (c==="#facc15" || !c)) p.color="#ff8c1a";
+  var dx=isFinite(Number(p.dx))?Number(p.dx):8;
+  var dy=isFinite(Number(p.dy))?Number(p.dy):0;
+  var rot=(Number(p.rotation)||0)*Math.PI/180;
+  var sc=clamp(Number(p.scale)||1,0.1,5);
+  p.dx=r2((dx*Math.cos(rot)-dy*Math.sin(rot))*sc);
+  p.dy=r2((dx*Math.sin(rot)+dy*Math.cos(rot))*sc);
+  p.width=clamp((Number(p.width)||0.28)*sc,0.1,0.8);
+  p.rotation=0; p.scale=1;
+  return p;
+}
 function normalizeDeck(raw){
   if(!raw || typeof raw!=="object") throw new Error("JSONの形式が違います");
   var d = {
@@ -1076,6 +1101,8 @@ function normalizeDeck(raw){
         c=Object.assign({},c,{type:"flare"});
       if(c && c.type==="move_arrow")
         c=Object.assign({},c,{props:convertMoveArrowProps(c.props)});
+      if(c && c.type==="tether")
+        c=Object.assign({},c,{props:normalizeTetherProps(c.props)});
       if(c && c.type==="pen")
         c=Object.assign({},c,{props:Object.assign({},c.props,{
           points:sanitizePenPoints(c.props && c.props.points),
@@ -1110,6 +1137,11 @@ function normalizeDeck(raw){
         }
         el.dx=mp.dx; el.dy=mp.dy; el.width=mp.width;
         el.rotation=0; el.scale=1; delete el.length;
+      }
+      if(el.type==="tether"){
+        var tp=normalizeTetherProps(e);
+        el.style=tp.style; el.color=tp.color; el.dx=tp.dx; el.dy=tp.dy;
+        el.width=tp.width; el.rotation=0; el.scale=1;
       }
       if(el.type==="pen"){
         el.points = sanitizePenPoints(e.points);
@@ -1319,7 +1351,7 @@ function selectionSVG(){
   if(playing || penMode || !selId) return "";
   var el = findEl(selId); if(!el || el.type==="pen") return "";
   var def = ELEMENT_TYPES[el.type];
-  if(el.type==="move_arrow"){
+  if(el.type==="move_arrow" || el.type==="tether"){
     /* 両端の緑ハンドルで始点・終点を自由に動かす。回転・拡縮ハンドルは出さない */
     var ex=el.x+(Number(el.dx)||0), ey=el.y+(Number(el.dy)||0);
     var mx=(el.x+ex)/2, my=(el.y+ey)/2;
@@ -1351,12 +1383,6 @@ function selectionSVG(){
     '<text x="'+r2(-rad*0.72)+'" y="'+r2(-rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>';
   s += handleHit("rotate",0,-rad-2.3)+handleHit("scale",rad*0.72,rad*0.72)+
        handleHit("delete",-rad*0.72,-rad*0.72);
-  if(el.type==="tether"){
-    s += '<circle class="handle" data-handle="end" cx="'+(el.dx*(el.scale||1))+'" cy="'+(el.dy*(el.scale||1))+
-      '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
-      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
-      handleHit("end",el.dx*(el.scale||1),el.dy*(el.scale||1));
-  }
   return s+"</g>";
 }
 function renderStage(){
@@ -1667,6 +1693,8 @@ function renderProps(){
   def.props.forEach(function(p){ s += propRowHTML(p, el[p.key]); });
   if(el.type==="move_arrow"){
     s += '<p class="pal-hint">緑ハンドルで始点・終点を自由に動かせます。太さは長さによらず一定です。X/Y座標は始点です。</p>';
+  }else if(el.type==="tether"){
+    s += '<p class="pal-hint">緑ハンドルで両端を自由に動かせます。X/Y座標は始点です。</p>';
   }else{
     s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
     s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
@@ -1684,6 +1712,13 @@ function renderProps(){
   bindPropInputs(box, function(){ return findEl(selId); }, function(key, v){
     var cur = findEl(selId);
     if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
+    if(key==="style" && cur && cur.type==="tether"){
+      /* 種類を切り替えたら、デフォルト色のままなら鎖=深い赤／テザー=明るいオレンジへ追従 */
+      var cc=String(cur.color||"").toLowerCase();
+      if(v==="chain" && (cc==="#ff8c1a"||cc==="#facc15")) cur.color="#c1272d";
+      if(v!=="chain" && cc==="#c1272d") cur.color="#ff8c1a";
+      renderProps();
+    }
     if(key==="mark" && cur){
       var wm = {A:"#c05f5f",B:"#c9a94e",C:"#6f9ab8",D:"#9a8ab8","1":"#c05f5f","2":"#c9a94e","3":"#6f9ab8","4":"#9a8ab8"};
       if(wm[v]){ cur.color = wm[v]; renderProps(); }
@@ -1830,7 +1865,7 @@ function stagePointerMove(ev){
   }else if(drag.mode==="scale"){
     var dist = Math.max(0.5,Math.hypot(p.x-el.x,p.y-el.y));
     el.scale = r2(clamp(drag.startScale*dist/drag.startDist, 0.2, 4));
-  }else if(el.type==="move_arrow" && (drag.mode==="start" || drag.mode==="end")){
+  }else if((el.type==="move_arrow" || el.type==="tether") && (drag.mode==="start" || drag.mode==="end")){
     if(drag.mode==="end"){
       el.dx = r2(snapVal(p.x)-el.x);
       el.dy = r2(snapVal(p.y)-el.y);
@@ -1841,13 +1876,6 @@ function stagePointerMove(ev){
       el.dx = r2(drag.endX-el.x);
       el.dy = r2(drag.endY-el.y);
     }
-  }else if(drag.mode==="end"){
-    /* 回転・拡縮を打ち消してローカル座標へ */
-    var a = -(el.rotation||0)*Math.PI/180;
-    var lx = p.x-el.x, ly = p.y-el.y;
-    var rx = lx*Math.cos(a)-ly*Math.sin(a), ry = lx*Math.sin(a)+ly*Math.cos(a);
-    el.dx = snapVal(rx/(el.scale||1));
-    el.dy = snapVal(ry/(el.scale||1));
   }
   renderStage();
 }
