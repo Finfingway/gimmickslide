@@ -209,6 +209,12 @@ body.playing .edit-only{display:none !important}
     <button class="btn" id="btnRedo" title="やり直す (Ctrl+Y)">↪ 進む</button>
   </div>
   <div class="tb-sep edit-only"></div>
+  <div class="tb-group edit-only" role="group" aria-label="アリーナ形状">
+    <span style="color:var(--sub);font-size:12.5px;font-weight:700">アリーナ</span>
+    <button class="btn" id="btnArenaCircle" title="円形アリーナ">○ 円形</button>
+    <button class="btn" id="btnArenaSquare" title="四角アリーナ">□ 四角</button>
+  </div>
+  <div class="tb-sep edit-only"></div>
   <div class="tb-group edit-only">
     <button class="btn on" id="btnSnap" title="1mグリッドと中心線に吸着">スナップ</button>
     <button class="btn" id="btnNew">新規</button>
@@ -305,6 +311,28 @@ function arrowsOut(r,color,n){
     s+='<path d="M'+r2(x2)+' '+r2(y2)+' L'+r2(x2-Math.cos(ha-0.5)*0.75)+' '+r2(y2-Math.sin(ha-0.5)*0.75)+
        ' L'+r2(x2-Math.cos(ha+0.5)*0.75)+' '+r2(y2-Math.sin(ha+0.5)*0.75)+' Z" fill="'+color+'"/>';
   } return s;
+}
+/* FF14のマーカー風: 大きな三角矢印（頭割り=内向き／散開・フレア=外向き） */
+function triArrows(r,color,inward,n){
+  var s=""; n=n||4;
+  for(var i=0;i<n;i++){ var a=i/n*Math.PI*2-Math.PI/2;
+    var ca=Math.cos(a), sa=Math.sin(a), px=-sa, py=ca;
+    var tipR = inward ? r+0.1 : r+1.55, baseR = inward ? r+1.55 : r+0.1, w=0.62;
+    s+='<path d="M'+r2(ca*tipR)+' '+r2(sa*tipR)+
+       ' L'+r2(ca*baseR+px*w)+' '+r2(sa*baseR+py*w)+
+       ' L'+r2(ca*baseR-px*w)+' '+r2(sa*baseR-py*w)+' Z" fill="'+color+
+       '" stroke="rgba(0,0,0,.35)" stroke-width="0.07"/>';
+  } return s;
+}
+/* 距離減衰の波状同心円 */
+function wavyRing(r,color,width,opacity,phase){
+  var pts=[], steps=72;
+  for(var i=0;i<=steps;i++){ var a=i/steps*Math.PI*2;
+    var rr=r+Math.sin(a*9+(phase||0))*r*0.045;
+    pts.push((i?"L":"M")+r2(Math.cos(a)*rr)+" "+r2(Math.sin(a)*rr));
+  }
+  return '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
+    '" stroke-opacity="'+opacity+'"/>';
 }
 function centerText(txt,size,fill,dy){
   return '<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
@@ -423,9 +451,13 @@ var ELEMENT_TYPES = {
     props:[ P("r","半径(m)","range",{min:1,max:20,step:0.5}), P_COLOR, P_OPACITY ],
     radius:function(el){return el.r;},
     draw:function(el){
-      return '<circle r="'+el.r+'" fill="none" stroke="'+el.color+'" stroke-width="0.45" stroke-opacity="'+el.opacity+'"/>'+
-        '<circle r="'+(el.r*0.55)+'" fill="none" stroke="'+el.color+'" stroke-width="0.3" stroke-opacity="'+(el.opacity*0.6)+'"/>'+
-        arrowsOut(el.r, el.color, 4);
+      /* ゲーム内表示: 中心の黄色い円から紫の波が外へ広がる */
+      var s='<circle r="'+(el.r*0.3)+'" fill="'+el.color+'" fill-opacity="'+el.opacity+
+        '" stroke="#fff7cc" stroke-width="0.12"/>';
+      [0.48,0.68,0.86,1].forEach(function(f,i){
+        s+=wavyRing(el.r*f,"#b45cff",0.34-i*0.04,el.opacity*(1-i*0.16),i*1.3);
+      });
+      return s;
     }
   },
 
@@ -433,53 +465,66 @@ var ELEMENT_TYPES = {
     label:"頭割り", category:"ギミック",
     defaults:{color:"#facc15", r:3},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
-    radius:function(el){return el.r+1.4;},
+    radius:function(el){return el.r+1.9;},
     draw:function(el){
-      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.22" stroke="'+el.color+'" stroke-width="0.18"/>'+
-        arrowsIn(el.r, el.color, 4);
+      /* ゲーム内表示: 黄色い円に、外から中心へ向かう黄色い三角矢印 */
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.28" stroke="'+el.color+'" stroke-width="0.2"/>'+
+        '<circle r="'+(el.r*0.82)+'" fill="none" stroke="'+el.color+'" stroke-width="0.09" stroke-opacity="0.7"/>'+
+        triArrows(el.r, el.color, true, 4);
     }
   },
   spread: {
     label:"散開", category:"ギミック",
-    defaults:{color:"#38bdf8", r:2.5},
+    defaults:{color:"#c084fc", r:2.5},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
-    radius:function(el){return el.r+1.4;},
+    radius:function(el){return el.r+1.9;},
     draw:function(el){
-      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.18" stroke="'+el.color+'" stroke-width="0.18"/>'+
-        arrowsOut(el.r, el.color, 4);
+      /* ゲーム内表示: 紫の円から外へ向かう三角矢印（フレア系は白） */
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.24" stroke="'+el.color+'" stroke-width="0.2"/>'+
+        '<circle r="'+(el.r*0.82)+'" fill="none" stroke="'+el.color+'" stroke-width="0.09" stroke-opacity="0.7"/>'+
+        triArrows(el.r, el.color, false, 4);
     }
   },
   tower: {
     label:"塔（タワー）", category:"ギミック",
     defaults:{color:"#a78bfa", r:2.5, count:2},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
-            P("count","必要人数","number",{min:0,max:8,step:1}), P_COLOR ],
+            P("count","必要人数","select",{options:[1,2,3,4].map(function(n){return{value:n,label:n+"人用"};})}), P_COLOR ],
     radius:function(el){return el.r+0.4;},
     draw:function(el){
-      var s='<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.2" stroke="'+el.color+'" stroke-width="0.22"/>'+
-        '<circle r="'+(el.r*0.72)+'" fill="none" stroke="'+el.color+'" stroke-width="0.1" stroke-dasharray="0.5 0.4"/>';
-      if(el.count>0){
-        var bw=Math.max(1.1, el.count*0.62);
-        s+='<g transform="translate(0 '+(-el.r-0.85)+')"><rect x="'+(-bw/2)+'" y="-0.62" width="'+bw+'" height="1.24" rx="0.3" fill="#14161c" stroke="'+el.color+'" stroke-width="0.1"/>';
-        for(var i=0;i<el.count;i++){
-          var cx=(i-(el.count-1)/2)*0.62;
-          s+='<circle cx="'+r2(cx)+'" cy="-0.18" r="0.17" fill="'+el.color+'"/>'+
-             '<path d="M'+r2(cx-0.24)+' 0.42 a0.24 0.24 0 0 1 0.48 0 Z" fill="'+el.color+'"/>';
-        }
-        s+='</g>';
-      }
+      /* ゲーム内表示: 円形範囲に人数分の光柱が立つ */
+      var count = clamp(Math.round(Number(el.count)||1),1,4);
+      var s='<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.18" stroke="'+el.color+'" stroke-width="0.22"/>'+
+        '<circle r="'+(el.r*0.8)+'" fill="none" stroke="'+el.color+'" stroke-width="0.09" stroke-opacity="0.65"/>';
+      var pos = count===1 ? [[0,0]] :
+                count===2 ? [[-0.42,0],[0.42,0]] :
+                count===3 ? [[0,-0.42],[-0.45,0.34],[0.45,0.34]] :
+                            [[-0.42,-0.42],[0.42,-0.42],[-0.42,0.42],[0.42,0.42]];
+      var pw = Math.min(0.62, el.r*0.34), ph = Math.max(1.6, el.r*0.95);
+      pos.forEach(function(pt){
+        var cx=pt[0]*el.r, cy=pt[1]*el.r;
+        s+='<path d="M'+r2(cx-pw)+' '+r2(cy)+' L'+r2(cx-pw*0.55)+' '+r2(cy-ph)+
+           ' L'+r2(cx+pw*0.55)+' '+r2(cy-ph)+' L'+r2(cx+pw)+' '+r2(cy)+' Z" fill="'+el.color+
+           '" fill-opacity="0.38" stroke="'+el.color+'" stroke-width="0.07" stroke-opacity="0.8"/>'+
+           '<ellipse cx="'+r2(cx)+'" cy="'+r2(cy-ph)+'" rx="'+r2(pw*0.55)+'" ry="'+r2(pw*0.22)+
+           '" fill="#ffffff" fill-opacity="0.75"/>'+
+           '<ellipse cx="'+r2(cx)+'" cy="'+r2(cy)+'" rx="'+r2(pw)+'" ry="'+r2(pw*0.36)+
+           '" fill="'+el.color+'" fill-opacity="0.55" stroke="#ffffff" stroke-width="0.06" stroke-opacity="0.7"/>';
+      });
       return s;
     }
   },
   gaze: {
     label:"視線（目玉）", category:"ギミック",
-    defaults:{color:"#e879f9", r:1.6},
+    defaults:{color:"#7c3aed", r:1.6},
     props:[ P("r","大きさ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
     radius:function(el){return el.r+0.4;},
     draw:function(el){
       var r=el.r;
-      return '<path d="M'+(-r*1.25)+' 0 Q0 '+(-r*1.15)+' '+(r*1.25)+' 0 Q0 '+(r*1.15)+' '+(-r*1.25)+' 0 Z" fill="#fff" stroke="'+el.color+'" stroke-width="0.16"/>'+
-        '<circle r="'+(r*0.52)+'" fill="'+el.color+'"/><circle r="'+(r*0.24)+'" fill="#14161c"/>';
+      /* ゲーム内表示: 濃い紫の目玉 */
+      return '<path d="M'+(-r*1.3)+' 0 Q0 '+(-r*1.25)+' '+(r*1.3)+' 0 Q0 '+(r*1.25)+' '+(-r*1.3)+' 0 Z" fill="#2e1065" stroke="'+el.color+'" stroke-width="0.18"/>'+
+        '<circle r="'+(r*0.58)+'" fill="'+el.color+'"/><circle r="'+(r*0.3)+'" fill="#0b0618"/>'+
+        '<circle cx="'+(-r*0.16)+'" cy="'+(-r*0.18)+'" r="'+(r*0.11)+'" fill="#fff" fill-opacity="0.9"/>';
     }
   },
   knockback: {
@@ -519,10 +564,15 @@ var ELEMENT_TYPES = {
       var x=el.dx, y=el.dy, len=Math.hypot(x,y)||1, ux=x/len, uy=y/len;
       var s='<circle r="0.42" fill="'+el.color+'"/><circle cx="'+x+'" cy="'+y+'" r="0.42" fill="'+el.color+'"/>';
       if(el.style==="chain"){
-        var n=Math.max(2,Math.floor(len/0.85));
-        for(var i=0;i<=n;i++){
-          var cx=ux*len*i/n, cy=uy*len*i/n;
-          s+='<circle cx="'+r2(cx)+'" cy="'+r2(cy)+'" r="0.34" fill="none" stroke="'+el.color+'" stroke-width="'+el.width+'"/>';
+        /* ゲーム内表示: 楕円のリンクが交互に連なる鎖 */
+        var ang=Math.atan2(uy,ux)*180/Math.PI;
+        var n=Math.max(2,Math.round(len/0.72));
+        s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="rgba(0,0,0,.45)" stroke-width="'+(el.width*0.9)+'"/>';
+        for(var i=0;i<n;i++){
+          var cx=ux*len*(i+0.5)/n, cy=uy*len*(i+0.5)/n;
+          var rot=ang+(i%2?90:0);
+          s+='<ellipse cx="0" cy="0" rx="0.42" ry="0.27" fill="none" stroke="'+el.color+
+             '" stroke-width="'+Math.max(0.13,el.width*0.75)+'" transform="translate('+r2(cx)+' '+r2(cy)+') rotate('+r2(rot)+')"/>';
         }
       }else{
         var dash = el.style==="dash" ? ' stroke-dasharray="0.9 0.6"' : "";
@@ -622,7 +672,10 @@ var PALETTE = [
   {type:"aoe_ring", label:"距離減衰"},
   {type:"stack", label:"頭割り"},
   {type:"spread", label:"散開"},
-  {type:"tower", label:"塔"},
+  {type:"tower", label:"塔（1人）", preset:{count:1}},
+  {type:"tower", label:"塔（2人）", preset:{count:2}},
+  {type:"tower", label:"塔（3人）", preset:{count:3}},
+  {type:"tower", label:"塔（4人）", preset:{count:4}},
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
   {type:"move_arrow", label:"移動矢印"},
@@ -692,6 +745,7 @@ function normalizeDeck(raw){
       el.x = r2(Number(el.x)||0); el.y = r2(Number(el.y)||0);
       el.rotation = Number(el.rotation)||0;
       el.scale = clamp(Number(el.scale)||1, 0.1, 5);
+      if(el.type==="tower") el.count = clamp(Math.round(Number(el.count)||1), 1, 4);
       step.elements.push(el);
     });
     d.steps.push(step);
@@ -808,7 +862,9 @@ function selectionSVG(){
     '<circle class="handle" data-handle="rotate" cx="0" cy="'+(-rad-2.3)+'" r="0.95" fill="#e8b34b" stroke="#14161c" stroke-width="0.14"/>'+
     '<text x="0" y="'+(-rad-2.3)+'" text-anchor="middle" dominant-baseline="central" font-size="1.15" fill="#14161c" font-weight="900" pointer-events="none">↻</text>'+
     '<circle class="handle" data-handle="scale" cx="'+r2(rad*0.72)+'" cy="'+r2(rad*0.72)+'" r="0.95" fill="#4b8fe8" stroke="#14161c" stroke-width="0.14"/>'+
-    '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="900" pointer-events="none">⤢</text>';
+    '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="900" pointer-events="none">⤢</text>'+
+    '<circle class="handle" data-handle="delete" cx="'+r2(-rad*0.72)+'" cy="'+r2(-rad*0.72)+'" r="0.95" fill="#e85d5d" stroke="#14161c" stroke-width="0.14"/>'+
+    '<text x="'+r2(-rad*0.72)+'" y="'+r2(-rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="900" pointer-events="none">×</text>';
   if(el.type==="tether"){
     s += '<circle class="handle" data-handle="end" cx="'+(el.dx*(el.scale||1))+'" cy="'+(el.dy*(el.scale||1))+
       '" r="1.05" fill="#57c98a" stroke="#14161c" stroke-width="0.14"/>'+
@@ -950,7 +1006,7 @@ function renderPalette(){
   }else{
     s += '<p class="pal-hint">要素を選択して右パネルの「パレットに保存」を押すと、名前・色・形を変えた自作要素をここに保存して再利用できます。</p>';
   }
-  s += '<p class="pal-hint">クリックで中央に追加、フィールドへドラッグでも配置できます。配置後はドラッグ移動、黄色ハンドルで回転、青ハンドルで拡縮。</p>';
+  s += '<p class="pal-hint">クリックで中央に追加、フィールドへドラッグでも配置できます。配置後はドラッグ移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×で削除。</p>';
   pal.innerHTML = s;
   pal.querySelectorAll("[data-pal]").forEach(function(b){
     attachPaletteDrag(b, function(){ var it=PALETTE[Number(b.dataset.pal)];
@@ -1068,7 +1124,7 @@ function renderProps(){
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
     bindPropInputs(box, function(){ return deck.arena; }, function(){
-      renderStage(); renderSteps();
+      syncArenaBtns(); renderStage(); renderSteps();
     });
     return;
   }
@@ -1175,6 +1231,7 @@ function stagePointerDown(ev){
   var p = clientToStage(ev.clientX, ev.clientY);
   if(handleEl && selId){
     var el = findEl(selId); if(!el) return;
+    if(handleEl.dataset.handle==="delete"){ deleteSelected(); ev.preventDefault(); return; }
     pushUndo();
     drag = {mode:handleEl.dataset.handle, id:selId,
             startAngle:Math.atan2(p.y-el.y,p.x-el.x)*180/Math.PI,
@@ -1285,76 +1342,30 @@ function importFile(file){
   reader.readAsText(file);
 }
 
-/* ================================================================
-   サンプルデッキ（絶オメガ風の処理を模した例）
-   ================================================================ */
-function sampleDeck(){
-  function el(type,preset,x,y,rot){
-    var e = makeElement(type,preset,x,y);
-    if(rot) e.rotation = rot;
-    return e;
-  }
-  function party(pos){
-    return pos.map(function(p){
-      return el("player",{role:p[0],color:ROLE_COLORS[p[0]]},p[1],p[2]);
-    });
-  }
-  var boss = function(){ return el("boss",{label:"Ω",color:"#8b5cf6",r:2.4},0,-6); };
-  return normalizeDeck({
-    title:"サンプル: 絶オメガ風ギミック",
-    arena:{shape:"circle",radius:20,waymarks:true,compass:true},
-    steps:[
-      { title:"P5デルタ風: 線と塔",
-        note:"サンプルです。線（テザー）の相手と塔の人数を確認して、決められた位置へ。塔は2人ずつ入る。",
-        elements:[
-          boss(),
-          el("tower",{count:2},-10,6), el("tower",{count:2},10,6),
-          el("tether",{dx:-10,dy:12,color:"#facc15"},0,-6),
-          el("tether",{dx:10,dy:12,color:"#facc15"},0,-6)
-        ].concat(party([["MT",-3,-1],["ST",3,-1],["H1",-8,9],["H2",8,9],
-                        ["D1",-12,3],["D2",12,3],["D3",-5,13],["D4",5,13]]))
-      },
-      { title:"P5シグマ風: 頭割りと散開",
-        note:"サンプルです。頭割り対象は中央へ集まり、散開対象は外周の決め位置へ。視線（目玉）が出たら背を向ける。",
-        elements:[
-          boss(),
-          el("stack",{r:3.5},0,4),
-          el("gaze",{},0,-11),
-          el("spread",{r:2.5},-13,-2), el("spread",{r:2.5},13,-2),
-          el("aoe_circle",{r:5,color:"#f97316"},-13,10),
-          el("aoe_circle",{r:5,color:"#f97316"},13,10)
-        ].concat(party([["MT",-1.5,3],["ST",1.5,3],["H1",-1.5,6],["H2",1.5,6],
-                        ["D1",-13,-2],["D2",13,-2],["D3",-6,12],["D4",6,12]]))
-      },
-      { title:"P6風: 半面＋扇の回避",
-        note:"サンプルです。半面AOEの反対側へ寄り、扇AOEの切れ目に立つ。ノックバックは中央向きに受けて落下を防ぐ。",
-        elements:[
-          el("boss",{label:"Ω",color:"#8b5cf6",r:2.4},0,0),
-          el("aoe_half",{width:44,depth:22},0,0,90),
-          el("aoe_fan",{r:14,angle:70},0,0,-50),
-          el("knockback",{length:6},-8,8,-45),
-          el("move_arrow",{length:7},-4,12,90)
-        ].concat(party([["MT",-4,-3],["ST",-6,2],["H1",-9,-6],["H2",-11,4],
-                        ["D1",-3,6],["D2",-13,-2],["D3",-7,10],["D4",-14,7]]))
-      }
-    ]
-  });
-}
 function blankDeck(){
   return normalizeDeck({
     title:"新しいギミック",
     arena:{shape:"circle",radius:20,waymarks:true,compass:true},
-    steps:[{title:"ステップ1",note:"",elements:[
-      makeElement("boss",{label:"BOSS"},0,-6)
-    ]}]
+    steps:[{title:"ステップ1",note:"",elements:[]}]
   });
 }
 
 /* ================================================================
    全体描画・初期化
    ================================================================ */
+function syncArenaBtns(){
+  $("#btnArenaCircle").classList.toggle("on", deck.arena.shape!=="square");
+  $("#btnArenaSquare").classList.toggle("on", deck.arena.shape==="square");
+}
+function setArenaShape(shape){
+  if(deck.arena.shape===shape) return;
+  pushUndo();
+  deck.arena.shape = shape;
+  syncArenaBtns(); renderStage(); renderSteps(); renderProps(); autosave();
+}
 function renderAll(){
   $("#deckTitle").value = deck.title;
+  syncArenaBtns();
   renderPalette(); renderStage(); renderSteps(); renderProps(); syncUndoBtns();
 }
 function setPlaying(on){
@@ -1369,7 +1380,7 @@ function setPlaying(on){
 function init(){
   var saved = loadSaved();
   if(saved){ deck = saved.deck; stepIdx = clamp(saved.stepIdx,0,deck.steps.length-1); }
-  else { deck = sampleDeck(); stepIdx = 0; }
+  else { deck = blankDeck(); stepIdx = 0; }
   renderAll();
   if(saved) $("#saveState").textContent = "前回の編集を復元しました";
 
@@ -1394,6 +1405,8 @@ function init(){
     curStep().note = this.value; autosave();
   });
 
+  $("#btnArenaCircle").addEventListener("click", function(){ setArenaShape("circle"); });
+  $("#btnArenaSquare").addEventListener("click", function(){ setArenaShape("square"); });
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
   $("#btnSnap").addEventListener("click", function(){
@@ -1405,14 +1418,9 @@ function init(){
     openModal('<h2>新規デッキ</h2><p>現在の編集内容を破棄して、新しいデッキを作りますか？'+
       '必要な場合は先にエクスポートしてください。（「戻す」で復元もできます）</p>'+
       '<div class="modal-btns"><button class="btn" data-close>キャンセル</button>'+
-      '<button class="btn" id="btnNewSample">サンプルを開く</button>'+
       '<button class="btn primary" id="btnNewBlank">空のデッキを作る</button></div>');
     $("#btnNewBlank").addEventListener("click", function(){
       pushUndo(); deck = blankDeck(); stepIdx=0; selId=null;
-      closeModal(); renderAll(); autosave();
-    });
-    $("#btnNewSample").addEventListener("click", function(){
-      pushUndo(); deck = sampleDeck(); stepIdx=0; selId=null;
       closeModal(); renderAll(); autosave();
     });
   });
@@ -1444,7 +1452,7 @@ function init(){
   $("#btnHelp").addEventListener("click", function(){
     openModal('<h2>使い方</h2>'+
       '<ul>'+
-      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、テザーは緑ハンドルで端点を動かせます。</li>'+
+      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×ハンドルで削除、テザーは緑ハンドルで端点を動かせます。</li>'+
       '<li><b>編集</b>: 要素をクリックすると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更、カスタム要素としての保存もここから。</li>'+
       '<li><b>ステップ</b>: 下の一覧で切り替え。「＋配置引き継ぎ」で前ステップの配置をコピーして次を作れます。各ステップにタイトルと説明文が付けられます。</li>'+
       '<li><b>再生</b>: 「▶ 再生」で編集UIを隠してステップ送り表示。矢印キーでも送れます。</li>'+
