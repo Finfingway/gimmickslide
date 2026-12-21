@@ -759,20 +759,37 @@ var ELEMENT_TYPES = {
   },
   knockback: {
     label:"ノックバック", category:"ギミック",
-    defaults:{color:"#ffd60a", length:6},
-    props:[ P("length","長さ(m)","range",{min:1,max:20,step:0.5}), P_COLOR ],
-    radius:function(el){return el.length/2+0.8;},
+    defaults:{color:"#f0d488", length:8},
+    props:[ P("length","大きさ・直径(m)","range",{min:2,max:24,step:0.5}), P_COLOR ],
+    radius:function(el){return (Number(el.length)||8)/2;},
     draw:function(el){
-      /* ノックバック: 起点の小円から黄色い山形矢印が吹き飛ばす方向へ並ぶ */
-      var L=el.length, s='<g transform="translate(0 '+r2(L/2)+')">';
-      s+='<circle r="0.8" fill="none" stroke="'+el.color+'" stroke-opacity="0.9" stroke-width="0.14"/>'+
-         '<circle r="0.22" fill="'+el.color+'"/>';
-      var n=Math.max(2,Math.min(4,Math.round(L/1.8)));
-      for(var i=0;i<n;i++){
-        var y=-1.5-(L-2.2)*(n===1?0:i/(n-1||1));
-        s+=chevron(0,y,-Math.PI/2,1.5,2,el.color,0.95-i*0.1);
-      }
-      return s+'</g>';
+      /* ノックバック: 中心から外向きの山形矢印が同心円状に3重（8方向）。
+         淡い黄色グラデーションで、外のリングほど薄い。中心に小さい淡黄色の円。
+         確定デザイン knockback-v1.svg の比率を半径にスケール。
+         JSON形式は従来どおり length を使い、直径として解釈する */
+      var R=(Number(el.length)||8)/2, c=el.color||"#f0d488";
+      var gid="kb"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="'+mixHex(c,"#ffffff",0.85)+'"/>'+
+        '<stop offset="1" stop-color="'+c+'"/></linearGradient></defs>';
+      /* [リング半径, 山形の半幅, 不透明度]（外側の先端がほぼ R に収まる比率） */
+      var rings=[[0.283,0.105,0.95],[0.547,0.138,0.8],[0.83,0.17,0.62]];
+      s+='<g fill="url(#'+gid+')">';
+      rings.forEach(function(ring){
+        var rad=R*ring[0], hw=R*ring[1];
+        var d='M'+r2(-hw)+' '+r2(hw*0.55)+' L0 '+r2(-hw*0.55)+' L'+r2(hw)+' '+r2(hw*0.55)+
+              ' L'+r2(hw)+' '+r2(hw*1.05)+' L0 '+r2(-hw*0.05)+' L'+r2(-hw)+' '+r2(hw*1.05)+' Z';
+        for(var i=0;i<8;i++){
+          var a=i*Math.PI/4;
+          s+='<path class="knockback-chevron" d="'+d+'" opacity="'+ring[2]+
+             '" transform="translate('+r2(Math.cos(a)*rad)+' '+r2(Math.sin(a)*rad)+
+             ') rotate('+(i*45+90)+')"/>';
+        }
+      });
+      s+='</g>';
+      /* 中心の小さい淡黄色の円（拡大しても主張が強くなり過ぎないよう上限付き） */
+      s+='<circle r="'+r2(clamp(R*0.04,0.08,0.22))+'" fill="'+mixHex(c,"#ffffff",0.8)+'"/>';
+      return s;
     }
   },
   move_arrow: {
