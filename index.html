@@ -85,12 +85,6 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 #stage .el{cursor:grab}
 #stage .el:active{cursor:grabbing}
 #stage .handle{cursor:pointer}
-/* FF14の予兆らしく、縁だけがゆっくり明滅する */
-.aoe-edge{animation:aoePulse 1.7s ease-in-out infinite}
-.aoe-wave{animation:aoeWave 2.2s ease-in-out infinite}
-@keyframes aoePulse{0%,100%{opacity:.72}50%{opacity:1}}
-@keyframes aoeWave{0%,100%{opacity:.55}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.aoe-edge,.aoe-wave{animation:none}}
 #stepInfo{padding:2px 16px 12px; max-width:880px; width:100%; margin:0 auto}
 #stepTitle{
   width:100%; background:transparent; border:none; border-bottom:1px dashed transparent;
@@ -297,13 +291,40 @@ var P_OPACITY = P("opacity","不透明度","range",{min:0.1,max:1,step:0.05});
 var P_LABEL = P("label","ラベル","text");
 
 function aoeOpacity(el){ return el.opacity!=null?el.opacity:0.52; }
-/* FF14の予兆: 薄いオレンジの面に、明るく光る縁。色を変えても質感は保つ。 */
+/* 色を明るく／暗くする（#rrggbb 前提、それ以外はそのまま返す） */
+function shade(hex,amt){
+  var m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));
+  if(!m) return hex;
+  var n=parseInt(m[1],16), r=(n>>16)+amt, g=((n>>8)&255)+amt, b=(n&255)+amt;
+  r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
+  return "#"+((r<<16)|(g<<8)|b).toString(16).padStart(6,"0");
+}
+var gradSeq=0;
+function radialGradDef(id,c,op){
+  /* 中心は深く、縁に向かって明るく濃くなる予兆の質感 */
+  return '<defs><radialGradient id="'+id+'" cx="50%" cy="50%" r="50%">'+
+    '<stop offset="0%" stop-color="'+shade(c,-34)+'" stop-opacity="'+r2(op*0.6)+'"/>'+
+    '<stop offset="62%" stop-color="'+c+'" stop-opacity="'+r2(op*0.8)+'"/>'+
+    '<stop offset="88%" stop-color="'+shade(c,34)+'" stop-opacity="'+r2(op*0.95)+'"/>'+
+    '<stop offset="100%" stop-color="'+shade(c,72)+'" stop-opacity="'+r2(Math.min(1,op*1.05))+'"/>'+
+    '</radialGradient></defs>';
+}
+/* FF14の予兆: 内側グラデーション＋縁のにじみ発光。静止画として質感を寄せる。
+   参考: Lodestone日記「定番の敵技(AOE・頭に付くマーク)と避け方」とRaidPlan等の図解表現 */
 function aoeShape(d,el,evenOdd){
   var c=el.color||"#ff7a00", op=aoeOpacity(el), rule=evenOdd?' fill-rule="evenodd"':'';
-  return '<path d="'+d+'"'+rule+' fill="'+c+'" fill-opacity="'+r2(op*0.72)+'" stroke="none"/>'+
-    '<path class="aoe-edge" d="'+d+'"'+rule+' fill="none" stroke="'+c+'" stroke-opacity="0.2" stroke-width="0.72" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="'+c+'" stroke-opacity="0.96" stroke-width="0.3" stroke-linejoin="round"/>'+
-    '<path d="'+d+'"'+rule+' fill="none" stroke="#ffe6b0" stroke-opacity="0.62" stroke-width="0.09" stroke-linejoin="round"/>';
+  var gid="ag"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+  return radialGradDef(gid,c,op)+
+    /* 外側へにじむ発光 */
+    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.1" stroke-width="1.5" stroke-linejoin="round"/>'+
+    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,40)+'" stroke-opacity="0.16" stroke-width="0.85" stroke-linejoin="round"/>'+
+    /* グラデーションの面 */
+    '<path d="'+d+'"'+rule+' fill="url(#'+gid+')" stroke="none"/>'+
+    /* 内側の明るいリム */
+    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,78)+'" stroke-opacity="0.34" stroke-width="0.52" stroke-linejoin="round"/>'+
+    /* 縁の発光線と白い芯 */
+    '<path d="'+d+'"'+rule+' fill="none" stroke="'+shade(c,58)+'" stroke-opacity="0.96" stroke-width="0.2" stroke-linejoin="round"/>'+
+    '<path d="'+d+'"'+rule+' fill="none" stroke="#fff6d8" stroke-opacity="0.78" stroke-width="0.065" stroke-linejoin="round"/>';
 }
 function circlePath(r){ return 'M'+r2(-r)+' 0 a'+r+' '+r+' 0 1 0 '+r2(r*2)+' 0 a'+r+' '+r+' 0 1 0 '+r2(-r*2)+' 0'; }
 function rectPath(x,y,w,h){ return 'M'+r2(x)+' '+r2(y)+' H'+r2(x+w)+' V'+r2(y+h)+' H'+r2(x)+' Z'; }
@@ -352,9 +373,9 @@ function wavyRing(r,color,width,opacity,phase){
     var rr=r+Math.sin(a*11+(phase||0))*r*0.038+Math.sin(a*5-(phase||0))*r*0.018;
     pts.push((i?"L":"M")+r2(Math.cos(a)*rr)+" "+r2(Math.sin(a)*rr));
   }
-  return '<path class="aoe-wave" d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+(width*2.1)+
+  return '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+(width*2.1)+
     '" stroke-opacity="'+r2(opacity*0.18)+'"/>'+
-    '<path class="aoe-wave" d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
+    '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
     '" stroke-opacity="'+opacity+'"/>';
 }
 function segmentedRing(r,color,width,opacity,segments,dashRatio){
@@ -547,7 +568,12 @@ var ELEMENT_TYPES = {
     radius:function(el){return el.r+0.5;},
     draw:function(el){
       /* 距離減衰: 黄色い中心核から紫の波紋が何重にも広がる */
-      var s="";
+      var gid="rg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs><radialGradient id="'+gid+'" cx="50%" cy="50%" r="50%">'+
+        '<stop offset="0%" stop-color="#7c3aed" stop-opacity="'+r2(el.opacity*0.34)+'"/>'+
+        '<stop offset="70%" stop-color="#7c3aed" stop-opacity="'+r2(el.opacity*0.16)+'"/>'+
+        '<stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/></radialGradient></defs>'+
+        '<circle r="'+r2(el.r*1.12)+'" fill="url(#'+gid+')"/>';
       [1,0.84,0.66,0.48].forEach(function(f,i){
         s+='<circle r="'+r2(el.r*f)+'" fill="#7c3aed" fill-opacity="'+r2(el.opacity*(0.05+i*0.025))+'"/>';
       });
@@ -571,7 +597,9 @@ var ELEMENT_TYPES = {
     radius:function(el){return el.r+2;},
     draw:function(el){
       /* 頭割り: 地面の黄橙リングへ四方から太い矢印が収束し、中央にも下向きの印 */
-      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.16" stroke="'+el.color+'" stroke-opacity="0.28" stroke-width="0.55"/>'+
+      var gid="sg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      return radialGradDef(gid,el.color,0.5)+
+        '<circle r="'+el.r+'" fill="url(#'+gid+')" stroke="'+el.color+'" stroke-opacity="0.28" stroke-width="0.55"/>'+
         '<circle r="'+el.r+'" fill="none" stroke="'+el.color+'" stroke-width="0.22"/>'+
         '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#ffe6b0" stroke-opacity="0.65" stroke-width="0.08"/>'+
         triArrows(el.r,el.color,true,4,1)+
@@ -599,7 +627,9 @@ var ELEMENT_TYPES = {
           '" stroke="#ffffff" stroke-width="0.11" stroke-linecap="round"/>';
       }
       /* 散開: 紫リングの円周に外向き三角を並べる */
-      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.15" stroke="'+el.color+'" stroke-opacity="0.28" stroke-width="0.55"/>'+
+      var gid="pg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      return radialGradDef(gid,el.color,0.48)+
+        '<circle r="'+el.r+'" fill="url(#'+gid+')" stroke="'+el.color+'" stroke-opacity="0.28" stroke-width="0.55"/>'+
         '<circle r="'+el.r+'" fill="none" stroke="'+el.color+'" stroke-width="0.22"/>'+
         '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#e9d5ff" stroke-opacity="0.6" stroke-width="0.08"/>'+
         triArrows(el.r,el.color,false,8,0.72);
@@ -614,7 +644,9 @@ var ELEMENT_TYPES = {
     draw:function(el){
       /* 塔: 光る円形パッドに、人数分の半透明な光柱が立つ */
       var count = clamp(Math.round(Number(el.count)||1),1,4);
-      var s='<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.14" stroke="'+el.color+'" stroke-opacity="0.26" stroke-width="0.6"/>'+
+      var gid="tg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s=radialGradDef(gid,el.color,0.46)+
+        '<circle r="'+el.r+'" fill="url(#'+gid+')" stroke="'+el.color+'" stroke-opacity="0.26" stroke-width="0.6"/>'+
         '<circle r="'+el.r+'" fill="none" stroke="'+el.color+'" stroke-width="0.24"/>'+
         segmentedRing(el.r*0.86,el.color,0.16,0.85,24,0.58)+
         '<circle r="'+r2(el.r*0.68)+'" fill="'+el.color+'" fill-opacity="0.1" stroke="#fff3c4" stroke-opacity="0.55" stroke-width="0.07"/>';
