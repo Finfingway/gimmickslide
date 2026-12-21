@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>ギミックスライド</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#14161c; --panel:#1c1f28; --panel2:#232733; --line:#313748;
+  --text:#e8eaf2; --sub:#9aa3b8; --accent:#e8b34b; --accent2:#4b8fe8;
+  --danger:#e85d5d; --ok:#57c98a;
+  --radius:10px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+  display:grid; grid-template-rows:auto 1fr auto; height:100dvh; overflow:hidden;
+  font-size:14px;
+}
+button{font-family:inherit; cursor:pointer}
+input,select,textarea{font-family:inherit; color:var(--text)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#39415a;border-radius:5px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- toolbar ---------- */
+#toolbar{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); z-index:30;
+}
+#deckTitle{
+  background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+  padding:7px 10px; font-size:15px; font-weight:700; width:min(300px,44vw); min-height:36px;
+}
+.tb-group{display:flex; gap:4px; align-items:center}
+.tb-sep{width:1px; height:24px; background:var(--line); margin:0 4px}
+.btn{
+  background:var(--panel2); border:1px solid var(--line); color:var(--text);
+  border-radius:8px; padding:7px 12px; font-size:13px; font-weight:500; min-height:36px;
+  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+}
+.btn:hover{border-color:#4a5578; background:#2a3042}
+.btn:disabled{opacity:.38; cursor:default}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#231a05; font-weight:700}
+.btn.primary:hover{background:#f2c266}
+.btn.on{border-color:var(--accent); color:var(--accent)}
+.btn.danger:hover{border-color:var(--danger); color:var(--danger)}
+#saveState{color:var(--sub); font-size:12px; margin-left:auto; white-space:nowrap}
+
+/* ---------- main layout ---------- */
+#main{display:grid; grid-template-columns:212px 1fr 252px; min-height:0}
+#palette,#props{background:var(--panel); overflow-y:auto; padding:10px; min-height:0}
+#palette{border-right:1px solid var(--line)}
+#props{border-left:1px solid var(--line)}
+.panel-h{font-size:12px; font-weight:700; color:var(--sub); letter-spacing:.08em; margin:12px 2px 6px}
+.panel-h:first-child{margin-top:0}
+.pal-grid{display:grid; grid-template-columns:1fr 1fr; gap:5px}
+.pal-btn{
+  background:var(--panel2); border:1px solid var(--line); border-radius:8px; color:var(--text);
+  padding:6px 4px 5px; font-size:11.5px; font-weight:500; min-height:52px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  touch-action:pan-y; user-select:none; position:relative;
+}
+.pal-btn:hover{border-color:var(--accent)}
+.pal-btn svg{width:30px; height:30px; pointer-events:none}
+.pal-btn .del{
+  position:absolute; top:1px; right:1px; width:20px; height:20px; border:none; border-radius:6px;
+  background:transparent; color:var(--sub); font-size:13px; line-height:1; display:none;
+}
+.pal-btn:hover .del{display:block}
+.pal-btn .del:hover{color:var(--danger)}
+.pal-hint{color:var(--sub); font-size:11px; line-height:1.5; margin:10px 2px 0}
+
+/* ---------- stage ---------- */
+#stageWrap{display:flex; flex-direction:column; min-width:0; min-height:0; background:
+  radial-gradient(120% 120% at 50% 0%, #1a1e2a 0%, var(--bg) 70%)}
+#stageBox{flex:1; display:flex; align-items:center; justify-content:center; min-height:0; padding:10px}
+#stage{width:min(100%, calc(100dvh - 300px)); max-width:860px; aspect-ratio:1; touch-action:none; user-select:none}
+#stage .el{cursor:grab}
+#stage .el:active{cursor:grabbing}
+#stage .handle{cursor:pointer}
+#stepInfo{padding:2px 16px 12px; max-width:880px; width:100%; margin:0 auto}
+#stepTitle{
+  width:100%; background:transparent; border:none; border-bottom:1px dashed transparent;
+  font-size:19px; font-weight:900; padding:4px 2px; min-height:36px;
+}
+#stepTitle:hover,#stepTitle:focus{border-bottom-color:var(--line); outline:none}
+#stepNote{
+  width:100%; background:transparent; border:none; resize:none; color:#c9cede;
+  font-size:14px; line-height:1.65; padding:2px; min-height:44px;
+}
+#stepNote:focus{outline:1px dashed var(--line); border-radius:6px}
+#playBar{display:none; align-items:center; justify-content:center; gap:14px; padding:8px 12px calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
+#playBar .btn{min-width:96px; justify-content:center; font-size:15px; padding:10px 16px}
+#playCount{color:var(--sub); font-weight:700; min-width:64px; text-align:center}
+
+/* ---------- props ---------- */
+#propsEmpty{color:var(--sub); font-size:13px; line-height:1.7; padding:6px 2px}
+.prop-row{display:flex; align-items:center; gap:8px; margin:7px 0}
+.prop-row label{flex:0 0 74px; font-size:12.5px; color:var(--sub)}
+.prop-row input[type=text],.prop-row input[type=number],.prop-row select{
+  flex:1; min-width:0; background:var(--panel2); border:1px solid var(--line);
+  border-radius:7px; padding:6px 8px; font-size:13px; min-height:34px;
+}
+.prop-row input[type=range]{flex:1; min-width:0; accent-color:var(--accent); height:34px}
+.prop-row input[type=color]{
+  flex:1; height:34px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:7px; padding:2px; cursor:pointer;
+}
+.prop-row .val{flex:0 0 44px; text-align:right; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums}
+.prop-actions{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px}
+.prop-actions .btn{justify-content:center}
+#selName{font-size:15px; font-weight:900; margin:2px 0 4px}
+.arena-ctl .prop-row label{flex-basis:86px}
+
+/* ---------- steps strip ---------- */
+#stepsBar{
+  background:var(--panel); border-top:1px solid var(--line);
+  padding:8px 12px calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  display:flex; gap:10px; align-items:stretch; overflow-x:auto; overflow-y:hidden;
+}
+.step-card{
+  flex:0 0 auto; width:104px; background:var(--panel2); border:2px solid var(--line);
+  border-radius:10px; padding:5px; cursor:pointer; position:relative; text-align:left; color:var(--text);
+}
+.step-card.active{border-color:var(--accent)}
+.step-card svg{width:100%; height:62px; display:block; border-radius:6px; background:#10131b; pointer-events:none}
+.step-card .st{font-size:11px; font-weight:700; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.step-card .sn{position:absolute; top:8px; left:8px; background:rgba(10,12,18,.78); color:#fff;
+  font-size:11px; font-weight:900; border-radius:6px; padding:1px 6px; pointer-events:none}
+.step-tools{display:flex; flex-direction:column; gap:5px; justify-content:center; flex:0 0 auto}
+.step-tools .btn{justify-content:center; padding:6px 10px; font-size:12.5px}
+#stepOps{display:flex; flex-direction:column; gap:5px; justify-content:center; flex:0 0 auto}
+#stepOps .btn{padding:5px 9px; font-size:12px; min-height:32px; justify-content:center}
+
+/* ---------- play mode ---------- */
+body.playing #palette,body.playing #props,body.playing #stepsBar{display:none}
+body.playing #main{grid-template-columns:1fr}
+body.playing #playBar{display:flex}
+body.playing #stage{cursor:default}
+body.playing #stepTitle,body.playing #stepNote{pointer-events:none}
+body.playing .edit-only{display:none !important}
+
+/* ---------- modal / toast ---------- */
+#modalBack{
+  position:fixed; inset:0; background:rgba(6,8,12,.66); display:none;
+  align-items:center; justify-content:center; z-index:60; padding:16px;
+}
+#modalBack.open{display:flex}
+#modal{
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  max-width:640px; width:100%; max-height:86dvh; overflow-y:auto; padding:20px 22px;
+}
+#modal h2{margin:0 0 12px; font-size:18px}
+#modal p,#modal li{line-height:1.75; font-size:13.5px; color:#d5d9e6}
+#modal code{background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:12px}
+#modal pre{background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:12px; overflow-x:auto; font-size:12px; line-height:1.6}
+#modal textarea{width:100%; min-height:130px; background:#0e1016; border:1px solid var(--line); border-radius:9px; padding:10px; font-size:12px}
+.modal-btns{display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap}
+#toast{
+  position:fixed; left:50%; bottom:calc(24px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  transform:translateX(-50%) translateY(16px); background:#262c3d; border:1px solid var(--line);
+  color:var(--text); border-radius:10px; padding:10px 18px; font-size:13.5px; font-weight:500;
+  opacity:0; pointer-events:none; transition:.22s; z-index:70; max-width:92vw; text-align:center;
+}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+#dropHint{
+  position:fixed; inset:10px; border:3px dashed var(--accent); border-radius:18px; z-index:65;
+  display:none; align-items:center; justify-content:center; background:rgba(20,22,28,.82);
+  font-size:20px; font-weight:900; pointer-events:none;
+}
+#dropHint.show{display:flex}
+
+/* ---------- mobile ---------- */
+@media (max-width:900px){
+  #main{display:flex; flex-direction:column; overflow-y:auto; min-height:0}
+  #stageWrap{order:1; flex:none}
+  #palette{order:2; flex:none; border-right:none; border-top:1px solid var(--line); overflow:visible}
+  #props{order:3; flex:none; border-left:none; border-top:1px solid var(--line); overflow:visible}
+  .pal-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  #stage{width:min(94vw, 540px)}
+  #stageBox{flex:none; padding:6px}
+  #toolbar{gap:6px; padding:8px}
+  #deckTitle{flex:1 1 150px; width:auto; min-width:0}
+  .tb-group{flex-wrap:wrap}
+  .tb-sep{display:none}
+  .btn{padding:7px 9px; font-size:12.5px}
+  .step-card{width:88px}
+  body.playing #main{overflow:hidden}
+  body.playing #stageWrap{flex:1; min-height:0}
+  body.playing #stageBox{flex:1; min-height:0}
+  body.playing #stage{width:min(94vw, calc(100dvh - 340px))}
+  #saveState{display:none}
+}
+</style>
+</head>
+<body>
+
+<header id="toolbar">
+  <input id="deckTitle" type="text" value="" aria-label="デッキ名" placeholder="デッキ名">
+  <div class="tb-group edit-only">
+    <button class="btn" id="btnUndo" title="元に戻す (Ctrl+Z)">↩ 戻す</button>
+    <button class="btn" id="btnRedo" title="やり直す (Ctrl+Y)">↪ 進む</button>
+  </div>
+  <div class="tb-sep edit-only"></div>
+  <div class="tb-group edit-only">
+    <button class="btn on" id="btnSnap" title="1mグリッドと中心線に吸着">スナップ</button>
+    <button class="btn" id="btnNew">新規</button>
+  </div>
+  <div class="tb-sep edit-only"></div>
+  <div class="tb-group">
+    <button class="btn" id="btnImport">インポート</button>
+    <button class="btn" id="btnExport">エクスポート</button>
+    <button class="btn edit-only" id="btnJson">JSON貼付/コピー</button>
+    <button class="btn" id="btnHelp">使い方</button>
+  </div>
+  <button class="btn primary" id="btnPlay">▶ 再生</button>
+  <span id="saveState"></span>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+</header>
+
+<div id="main">
+  <aside id="palette" aria-label="要素パレット"></aside>
+
+  <section id="stageWrap">
+    <div id="stageBox"><svg id="stage" viewBox="-26 -26 52 52" role="img" aria-label="フィールド"></svg></div>
+    <div id="stepInfo">
+      <input id="stepTitle" type="text" placeholder="ステップのタイトル" aria-label="ステップのタイトル">
+      <textarea id="stepNote" placeholder="説明文（処理の要点など）" aria-label="ステップの説明文"></textarea>
+    </div>
+    <div id="playBar">
+      <button class="btn" id="btnPrev">← 前へ</button>
+      <span id="playCount"></span>
+      <button class="btn" id="btnNext">次へ →</button>
+      <button class="btn" id="btnExitPlay">編集に戻る</button>
+    </div>
+  </section>
+
+  <aside id="props" aria-label="プロパティ"></aside>
+</div>
+
+<footer id="stepsBar" aria-label="ステップ一覧"></footer>
+
+<div id="modalBack"><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast"></div>
+<div id="dropHint">JSONファイルをドロップして読み込む</div>
+
+<script>
+"use strict";
+/* ================================================================
+   ギミックスライド
+   - サーバー保存なし。デッキはJSONファイルの入出力で配布する。
+   - 編集中データは localStorage に自動保存（復元用）。
+   - 要素タイプは ELEMENT_TYPES レジストリに集約。
+     新しいAOE形状・マーカーは、ここに定義を1件追加するだけで
+     パレット表示・描画・プロパティ編集が自動生成される。
+   - 座標系: アリーナ中心が原点、単位はメートル。
+     x は右方向が正、y は下方向が正（北 = y負方向）。
+   ================================================================ */
+
+var $ = function(s){ return document.querySelector(s); };
+var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+var uid = function(){ return "e"+Math.random().toString(36).slice(2,9); };
+var clamp = function(v,a,b){ return Math.max(a,Math.min(b,v)); };
+var r2 = function(v){ return Math.round(v*100)/100; };
+
+var ROLE_COLORS = {MT:"#3b82f6",ST:"#3b82f6",H1:"#22c55e",H2:"#22c55e",
+                   D1:"#ef4444",D2:"#ef4444",D3:"#ef4444",D4:"#ef4444"};
+var ROLES = Object.keys(ROLE_COLORS);
+
+/* プロパティ定義の書き方:
+   {key, label, kind:"number"|"range"|"color"|"text"|"select"|"check",
+    min, max, step, options:[{value,label}] }                        */
+function P(key,label,kind,extra){ var o={key:key,label:label,kind:kind||"number"};
+  if(extra) for(var k in extra) o[k]=extra[k]; return o; }
+var P_COLOR = P("color","色","color");
+var P_OPACITY = P("opacity","不透明度","range",{min:0.1,max:1,step:0.05});
+var P_LABEL = P("label","ラベル","text");
+
+function aoeFill(el){ return 'fill="'+el.color+'" fill-opacity="'+(el.opacity!=null?el.opacity:0.45)+
+  '" stroke="'+el.color+'" stroke-width="0.14" stroke-opacity="0.95"'; }
+function arrowsIn(r,color,n){
+  var s=""; n=n||4;
+  for(var i=0;i<n;i++){ var a=i/n*Math.PI*2+Math.PI/4;
+    var x1=Math.cos(a)*(r+1.1), y1=Math.sin(a)*(r+1.1), x2=Math.cos(a)*(r+0.15), y2=Math.sin(a)*(r+0.15);
+    s+='<line x1="'+r2(x1)+'" y1="'+r2(y1)+'" x2="'+r2(x2)+'" y2="'+r2(y2)+'" stroke="'+color+'" stroke-width="0.32" stroke-linecap="round"/>';
+    var ha=Math.atan2(y2-y1,x2-x1);
+    s+='<path d="M'+r2(x2)+' '+r2(y2)+' L'+r2(x2-Math.cos(ha-0.5)*0.75)+' '+r2(y2-Math.sin(ha-0.5)*0.75)+
+       ' L'+r2(x2-Math.cos(ha+0.5)*0.75)+' '+r2(y2-Math.sin(ha+0.5)*0.75)+' Z" fill="'+color+'"/>';
+  } return s;
+}
+function arrowsOut(r,color,n){
+  var s=""; n=n||4;
+  for(var i=0;i<n;i++){ var a=i/n*Math.PI*2+Math.PI/4;
+    var x1=Math.cos(a)*(r+0.15), y1=Math.sin(a)*(r+0.15), x2=Math.cos(a)*(r+1.1), y2=Math.sin(a)*(r+1.1);
+    s+='<line x1="'+r2(x1)+'" y1="'+r2(y1)+'" x2="'+r2(x2)+'" y2="'+r2(y2)+'" stroke="'+color+'" stroke-width="0.32" stroke-linecap="round"/>';
+    var ha=Math.atan2(y2-y1,x2-x1);
+    s+='<path d="M'+r2(x2)+' '+r2(y2)+' L'+r2(x2-Math.cos(ha-0.5)*0.75)+' '+r2(y2-Math.sin(ha-0.5)*0.75)+
+       ' L'+r2(x2-Math.cos(ha+0.5)*0.75)+' '+r2(y2-Math.sin(ha+0.5)*0.75)+' Z" fill="'+color+'"/>';
+  } return s;
+}
+function centerText(txt,size,fill,dy){
+  return '<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
+    '" font-weight="900" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>';
+}
+
+/* ================================================================
+   要素タイプ・レジストリ
+   draw(el) は要素ローカル座標（中心原点・メートル）でSVG文字列を返す。
+   radius(el) は選択枠と回転ハンドルの距離に使うおおよその半径。
+   ================================================================ */
+var ELEMENT_TYPES = {
+
+  player: {
+    label:"プレイヤー", category:"ユニット",
+    defaults:{role:"D1", color:"#ef4444", label:""},
+    props:[ P("role","ロール","select",{options:ROLES.map(function(r){return{value:r,label:r};})}),
+            P_COLOR, P_LABEL ],
+    radius:function(){return 1.1;},
+    draw:function(el){
+      var txt = el.label || el.role;
+      return '<circle r="1" fill="'+el.color+'" stroke="#fff" stroke-width="0.14"/>'+
+        '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="#fff"/>'+
+        centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05);
+    }
+  },
+  boss: {
+    label:"ボス", category:"ユニット",
+    defaults:{color:"#8b5cf6", label:"BOSS", r:2.2},
+    props:[ P("r","半径(m)","range",{min:0.8,max:6,step:0.1}), P_COLOR, P_LABEL ],
+    radius:function(el){return el.r+0.3;},
+    draw:function(el){
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.88" stroke="#fff" stroke-width="0.16"/>'+
+        '<path d="M0 '+(-el.r-0.75)+' L0.5 '+(-el.r+0.1)+' L-0.5 '+(-el.r+0.1)+' Z" fill="#fff"/>'+
+        centerText(el.label||"", Math.min(1.15, el.r*0.55), "#fff");
+    }
+  },
+  enemy: {
+    label:"敵・雑魚", category:"ユニット",
+    defaults:{color:"#b45309", label:"", r:1.3},
+    props:[ P("r","半径(m)","range",{min:0.5,max:4,step:0.1}), P_COLOR, P_LABEL ],
+    radius:function(el){return el.r+0.3;},
+    draw:function(el){
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.9" stroke="#fde68a" stroke-width="0.13"/>'+
+        '<path d="M0 '+(-el.r-0.6)+' L0.4 '+(-el.r+0.05)+' L-0.4 '+(-el.r+0.05)+' Z" fill="#fde68a"/>'+
+        (el.label?centerText(el.label,0.85,"#fff"):"");
+    }
+  },
+
+  aoe_circle: {
+    label:"円AOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, r:5},
+    props:[ P("r","半径(m)","range",{min:0.5,max:20,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return el.r;},
+    draw:function(el){ return '<circle r="'+el.r+'" '+aoeFill(el)+'/>'; }
+  },
+  aoe_fan: {
+    label:"扇AOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, r:10, angle:90},
+    props:[ P("r","半径(m)","range",{min:1,max:24,step:0.5}),
+            P("angle","角度(°)","range",{min:10,max:360,step:5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return el.r;},
+    draw:function(el){
+      var a=el.angle*Math.PI/180, a1=-Math.PI/2-a/2, a2=-Math.PI/2+a/2;
+      var x1=Math.cos(a1)*el.r, y1=Math.sin(a1)*el.r, x2=Math.cos(a2)*el.r, y2=Math.sin(a2)*el.r;
+      var large = el.angle>180?1:0;
+      if(el.angle>=360) return '<circle r="'+el.r+'" '+aoeFill(el)+'/>';
+      return '<path d="M0 0 L'+r2(x1)+' '+r2(y1)+' A'+el.r+' '+el.r+' 0 '+large+' 1 '+r2(x2)+' '+r2(y2)+' Z" '+aoeFill(el)+'/>';
+    }
+  },
+  aoe_line: {
+    label:"直線AOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, length:16, width:4},
+    props:[ P("length","長さ(m)","range",{min:1,max:44,step:0.5}),
+            P("width","幅(m)","range",{min:0.5,max:16,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return Math.max(el.length,el.width)/2;},
+    draw:function(el){
+      return '<rect x="'+(-el.width/2)+'" y="'+(-el.length)+'" width="'+el.width+'" height="'+el.length+'" '+aoeFill(el)+'/>';
+    }
+  },
+  aoe_donut: {
+    label:"ドーナツAOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, rOuter:12, rInner:5},
+    props:[ P("rOuter","外半径(m)","range",{min:1,max:24,step:0.5}),
+            P("rInner","内半径(m)","range",{min:0.5,max:20,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return el.rOuter;},
+    draw:function(el){
+      return '<path fill-rule="evenodd" d="M'+(-el.rOuter)+' 0 a'+el.rOuter+' '+el.rOuter+' 0 1 0 '+(el.rOuter*2)+' 0 a'+el.rOuter+' '+el.rOuter+' 0 1 0 '+(-el.rOuter*2)+' 0 '+
+        'M'+(-el.rInner)+' 0 a'+el.rInner+' '+el.rInner+' 0 1 0 '+(el.rInner*2)+' 0 a'+el.rInner+' '+el.rInner+' 0 1 0 '+(-el.rInner*2)+' 0" '+aoeFill(el)+'/>';
+    }
+  },
+  aoe_cross: {
+    label:"十字AOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, length:20, width:4},
+    props:[ P("length","長さ(m)","range",{min:2,max:44,step:0.5}),
+            P("width","幅(m)","range",{min:0.5,max:12,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return el.length/2;},
+    draw:function(el){
+      var L=el.length/2, W=el.width/2;
+      return '<path d="M'+(-W)+' '+(-L)+' H'+W+' V'+(-W)+' H'+L+' V'+W+' H'+W+' V'+L+' H'+(-W)+' V'+W+' H'+(-L)+' V'+(-W)+' H'+(-W)+' Z" '+aoeFill(el)+'/>';
+    }
+  },
+  aoe_half: {
+    label:"半面AOE", category:"AOE",
+    defaults:{color:"#f97316", opacity:0.45, width:44, depth:22},
+    props:[ P("width","幅(m)","range",{min:4,max:48,step:1}),
+            P("depth","奥行き(m)","range",{min:2,max:44,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return Math.max(el.width,el.depth)/2;},
+    draw:function(el){
+      return '<rect x="'+(-el.width/2)+'" y="'+(-el.depth)+'" width="'+el.width+'" height="'+el.depth+'" '+aoeFill(el)+'/>';
+    }
+  },
+  aoe_ring: {
+    label:"リング（距離減衰）", category:"AOE",
+    defaults:{color:"#facc15", opacity:0.8, r:6},
+    props:[ P("r","半径(m)","range",{min:1,max:20,step:0.5}), P_COLOR, P_OPACITY ],
+    radius:function(el){return el.r;},
+    draw:function(el){
+      return '<circle r="'+el.r+'" fill="none" stroke="'+el.color+'" stroke-width="0.45" stroke-opacity="'+el.opacity+'"/>'+
+        '<circle r="'+(el.r*0.55)+'" fill="none" stroke="'+el.color+'" stroke-width="0.3" stroke-opacity="'+(el.opacity*0.6)+'"/>'+
+        arrowsOut(el.r, el.color, 4);
+    }
+  },
+
+  stack: {
+    label:"頭割り", category:"ギミック",
+    defaults:{color:"#facc15", r:3},
+    props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
+    radius:function(el){return el.r+1.4;},
+    draw:function(el){
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.22" stroke="'+el.color+'" stroke-width="0.18"/>'+
+        arrowsIn(el.r, el.color, 4);
+    }
+  },
+  spread: {
+    label:"散開", category:"ギミック",
+    defaults:{color:"#38bdf8", r:2.5},
+    props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
+    radius:function(el){return el.r+1.4;},
+    draw:function(el){
+      return '<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.18" stroke="'+el.color+'" stroke-width="0.18"/>'+
+        arrowsOut(el.r, el.color, 4);
+    }
+  },
+  tower: {
+    label:"塔（タワー）", category:"ギミック",
+    defaults:{color:"#a78bfa", r:2.5, count:2},
+    props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
+            P("count","必要人数","number",{min:0,max:8,step:1}), P_COLOR ],
+    radius:function(el){return el.r+0.4;},
+    draw:function(el){
+      var s='<circle r="'+el.r+'" fill="'+el.color+'" fill-opacity="0.2" stroke="'+el.color+'" stroke-width="0.22"/>'+
+        '<circle r="'+(el.r*0.72)+'" fill="none" stroke="'+el.color+'" stroke-width="0.1" stroke-dasharray="0.5 0.4"/>';
+      if(el.count>0){
+        var bw=Math.max(1.1, el.count*0.62);
+        s+='<g transform="translate(0 '+(-el.r-0.85)+')"><rect x="'+(-bw/2)+'" y="-0.62" width="'+bw+'" height="1.24" rx="0.3" fill="#14161c" stroke="'+el.color+'" stroke-width="0.1"/>';
+        for(var i=0;i<el.count;i++){
+          var cx=(i-(el.count-1)/2)*0.62;
+          s+='<circle cx="'+r2(cx)+'" cy="-0.18" r="0.17" fill="'+el.color+'"/>'+
+             '<path d="M'+r2(cx-0.24)+' 0.42 a0.24 0.24 0 0 1 0.48 0 Z" fill="'+el.color+'"/>';
+        }
+        s+='</g>';
+      }
+      return s;
+    }
+  },
+  gaze: {
+    label:"視線（目玉）", category:"ギミック",
+    defaults:{color:"#e879f9", r:1.6},
+    props:[ P("r","大きさ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
+    radius:function(el){return el.r+0.4;},
+    draw:function(el){
+      var r=el.r;
+      return '<path d="M'+(-r*1.25)+' 0 Q0 '+(-r*1.15)+' '+(r*1.25)+' 0 Q0 '+(r*1.15)+' '+(-r*1.25)+' 0 Z" fill="#fff" stroke="'+el.color+'" stroke-width="0.16"/>'+
+        '<circle r="'+(r*0.52)+'" fill="'+el.color+'"/><circle r="'+(r*0.24)+'" fill="#14161c"/>';
+    }
+  },
+  knockback: {
+    label:"ノックバック", category:"ギミック",
+    defaults:{color:"#f8fafc", length:6},
+    props:[ P("length","長さ(m)","range",{min:1,max:20,step:0.5}), P_COLOR ],
+    radius:function(el){return el.length/2+0.6;},
+    draw:function(el){
+      var L=el.length;
+      return '<g transform="translate(0 '+(L/2)+')">'+
+        '<line x1="0" y1="0" x2="0" y2="'+(-L+0.9)+'" stroke="'+el.color+'" stroke-width="0.55" stroke-linecap="round"/>'+
+        '<path d="M0 '+(-L)+' L0.85 '+(-L+1.5)+' L-0.85 '+(-L+1.5)+' Z" fill="'+el.color+'"/></g>';
+    }
+  },
+  move_arrow: {
+    label:"移動矢印", category:"ギミック",
+    defaults:{color:"#57c98a", length:6, width:0.5},
+    props:[ P("length","長さ(m)","range",{min:1,max:24,step:0.5}),
+            P("width","太さ","range",{min:0.2,max:1.4,step:0.1}), P_COLOR ],
+    radius:function(el){return el.length/2+0.6;},
+    draw:function(el){
+      var L=el.length, w=el.width;
+      return '<g transform="translate(0 '+(L/2)+')">'+
+        '<line x1="0" y1="0" x2="0" y2="'+(-L+w*1.8)+'" stroke="'+el.color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+(w*2.2)+' '+(w*1.4)+'"/>'+
+        '<path d="M0 '+(-L)+' L'+(w*1.7)+' '+(-L+w*3)+' L'+(-w*1.7)+' '+(-L+w*3)+' Z" fill="'+el.color+'"/></g>';
+    }
+  },
+  tether: {
+    label:"テザー／線", category:"ギミック",
+    defaults:{color:"#facc15", dx:8, dy:0, style:"line", width:0.28},
+    props:[ P("style","種類","select",{options:[
+              {value:"line",label:"線"},{value:"chain",label:"鎖"},
+              {value:"arrow",label:"矢印付き線"},{value:"dash",label:"破線"}]}),
+            P("width","太さ","range",{min:0.1,max:0.8,step:0.04}), P_COLOR ],
+    radius:function(el){return Math.hypot(el.dx,el.dy)/2+0.6;},
+    draw:function(el){
+      var x=el.dx, y=el.dy, len=Math.hypot(x,y)||1, ux=x/len, uy=y/len;
+      var s='<circle r="0.42" fill="'+el.color+'"/><circle cx="'+x+'" cy="'+y+'" r="0.42" fill="'+el.color+'"/>';
+      if(el.style==="chain"){
+        var n=Math.max(2,Math.floor(len/0.85));
+        for(var i=0;i<=n;i++){
+          var cx=ux*len*i/n, cy=uy*len*i/n;
+          s+='<circle cx="'+r2(cx)+'" cy="'+r2(cy)+'" r="0.34" fill="none" stroke="'+el.color+'" stroke-width="'+el.width+'"/>';
+        }
+      }else{
+        var dash = el.style==="dash" ? ' stroke-dasharray="0.9 0.6"' : "";
+        s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="'+el.color+'" stroke-width="'+el.width+'"'+dash+'/>';
+        if(el.style==="arrow"){
+          var mx=x/2, my=y/2, px=-uy, py=ux;
+          s+='<path d="M'+r2(mx+ux*0.8)+' '+r2(my+uy*0.8)+' L'+r2(mx-ux*0.5+px*0.55)+' '+r2(my-uy*0.5+py*0.55)+
+             ' L'+r2(mx-ux*0.5-px*0.55)+' '+r2(my-uy*0.5-py*0.55)+' Z" fill="'+el.color+'"/>';
+        }
+      }
+      return s;
+    }
+  },
+
+  waymark: {
+    label:"フィールドマーカー", category:"マーカー",
+    defaults:{mark:"A", color:"#ef4444"},
+    props:[ P("mark","記号","select",{options:["A","B","C","D","1","2","3","4"].map(function(m){return{value:m,label:m};})}),
+            P_COLOR ],
+    radius:function(){return 1.3;},
+    draw:function(el){
+      return '<circle r="1.15" fill="'+el.color+'" fill-opacity="0.28" stroke="'+el.color+'" stroke-width="0.16"/>'+
+        centerText(el.mark,1.25,el.color);
+    }
+  },
+  marker_num: {
+    label:"攻撃マーカー（数字）", category:"マーカー",
+    defaults:{num:1, color:"#f97316"},
+    props:[ P("num","数字","select",{options:[1,2,3,4,5,6,7,8].map(function(n){return{value:n,label:String(n)};})}),
+            P_COLOR ],
+    radius:function(){return 1.2;},
+    draw:function(el){
+      return '<path d="M0 -1.25 L1.05 0.75 L-1.05 0.75 Z" fill="'+el.color+'" stroke="#fff" stroke-width="0.1"/>'+
+        centerText(String(el.num),1.05,"#fff",0.28);
+    }
+  },
+  marker_shape: {
+    label:"○×△□マーカー", category:"マーカー",
+    defaults:{shape:"○", color:"#38bdf8"},
+    props:[ P("shape","形","select",{options:["○","×","△","□"].map(function(m){return{value:m,label:m};})}),
+            P_COLOR ],
+    radius:function(){return 1.2;},
+    draw:function(el){
+      return '<circle r="1.1" fill="#14161c" fill-opacity="0.72" stroke="'+el.color+'" stroke-width="0.16"/>'+
+        centerText(el.shape,1.3,el.color);
+    }
+  },
+  marker_stop: {
+    label:"拘束・止まれ", category:"マーカー",
+    defaults:{label:"止", color:"#ef4444"},
+    props:[ P("label","文字","text"), P_COLOR ],
+    radius:function(){return 1.3;},
+    draw:function(el){
+      var pts=""; for(var i=0;i<8;i++){ var a=i/8*Math.PI*2+Math.PI/8;
+        pts+=r2(Math.cos(a)*1.2)+","+r2(Math.sin(a)*1.2)+" "; }
+      return '<polygon points="'+pts+'" fill="'+el.color+'" stroke="#fff" stroke-width="0.12"/>'+
+        centerText(el.label||"止", (el.label||"止").length>1?0.8:1.05, "#fff");
+    }
+  },
+  badge: {
+    label:"デバフバッジ", category:"マーカー",
+    defaults:{label:"1", color:"#e879f9"},
+    props:[ P("label","文字・数字","text"), P_COLOR ],
+    radius:function(){return 0.85;},
+    draw:function(el){
+      return '<rect x="-0.78" y="-0.78" width="1.56" height="1.56" rx="0.34" fill="#1c1f28" stroke="'+el.color+'" stroke-width="0.14"/>'+
+        centerText(el.label||"", (el.label||"").length>1?0.72:0.95, el.color);
+    }
+  },
+  text: {
+    label:"テキスト", category:"マーカー",
+    defaults:{label:"テキスト", color:"#ffffff", size:1.5},
+    props:[ P_LABEL, P("size","文字サイズ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
+    radius:function(el){return Math.max(1.2,(el.label||"").length*el.size*0.42);},
+    draw:function(el){ return centerText(el.label||"", el.size, el.color); }
+  }
+};
+
+/* パレット項目: タイプ + プリセット。カテゴリ順に表示される。 */
+var PALETTE = [
+  {type:"player", label:"MT", preset:{role:"MT",color:ROLE_COLORS.MT}},
+  {type:"player", label:"ST", preset:{role:"ST",color:ROLE_COLORS.ST}},
+  {type:"player", label:"H1", preset:{role:"H1",color:ROLE_COLORS.H1}},
+  {type:"player", label:"H2", preset:{role:"H2",color:ROLE_COLORS.H2}},
+  {type:"player", label:"D1", preset:{role:"D1",color:ROLE_COLORS.D1}},
+  {type:"player", label:"D2", preset:{role:"D2",color:ROLE_COLORS.D2}},
+  {type:"player", label:"D3", preset:{role:"D3",color:ROLE_COLORS.D3}},
+  {type:"player", label:"D4", preset:{role:"D4",color:ROLE_COLORS.D4}},
+  {type:"boss", label:"ボス"},
+  {type:"enemy", label:"敵・雑魚"},
+  {type:"aoe_circle", label:"円AOE"},
+  {type:"aoe_fan", label:"扇AOE"},
+  {type:"aoe_line", label:"直線AOE"},
+  {type:"aoe_donut", label:"ドーナツ"},
+  {type:"aoe_cross", label:"十字AOE"},
+  {type:"aoe_half", label:"半面AOE"},
+  {type:"aoe_ring", label:"距離減衰"},
+  {type:"stack", label:"頭割り"},
+  {type:"spread", label:"散開"},
+  {type:"tower", label:"塔"},
+  {type:"gaze", label:"視線"},
+  {type:"knockback", label:"ノックバック"},
+  {type:"move_arrow", label:"移動矢印"},
+  {type:"tether", label:"テザー／線"},
+  {type:"tether", label:"鎖", preset:{style:"chain",color:"#cbd5e1"}},
+  {type:"waymark", label:"マーカーA", preset:{mark:"A",color:"#ef4444"}},
+  {type:"waymark", label:"マーカーB", preset:{mark:"B",color:"#facc15"}},
+  {type:"waymark", label:"マーカーC", preset:{mark:"C",color:"#38bdf8"}},
+  {type:"waymark", label:"マーカーD", preset:{mark:"D",color:"#a78bfa"}},
+  {type:"marker_num", label:"攻撃1", preset:{num:1}},
+  {type:"marker_num", label:"攻撃2", preset:{num:2}},
+  {type:"marker_shape", label:"○", preset:{shape:"○"}},
+  {type:"marker_shape", label:"×", preset:{shape:"×",color:"#ef4444"}},
+  {type:"marker_shape", label:"△", preset:{shape:"△",color:"#facc15"}},
+  {type:"marker_shape", label:"□", preset:{shape:"□",color:"#57c98a"}},
+  {type:"marker_stop", label:"止まれ"},
+  {type:"badge", label:"バッジ"},
+  {type:"text", label:"テキスト"}
+];
+
+/* ================================================================
+   状態
+   ================================================================ */
+var LS_KEY = "ff14-gimmick-slides-v1";
+var deck = null;          // {format,version,title,arena,customElements,steps}
+var stepIdx = 0;
+var selId = null;
+var snapOn = true;
+var playing = false;
+var undoStack = [], redoStack = [];
+
+function makeElement(type, preset, x, y){
+  var def = ELEMENT_TYPES[type];
+  var el = {id:uid(), type:type, x:r2(x||0), y:r2(y||0), rotation:0, scale:1};
+  var d = def.defaults;
+  for(var k in d) el[k] = d[k];
+  if(preset) for(var k2 in preset) el[k2] = preset[k2];
+  return el;
+}
+function curStep(){ return deck.steps[stepIdx]; }
+function findEl(id){ var els=curStep().elements;
+  for(var i=0;i<els.length;i++) if(els[i].id===id) return els[i]; return null; }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+function normalizeDeck(raw){
+  if(!raw || typeof raw!=="object") throw new Error("JSONの形式が違います");
+  var d = {
+    format:"ff14-gimmick-slides", version:1,
+    title: typeof raw.title==="string" ? raw.title : "無題のデッキ",
+    arena:{ shape: raw.arena && raw.arena.shape==="square" ? "square" : "circle",
+            radius: clamp(Number(raw.arena && raw.arena.radius)||20, 8, 24),
+            waymarks: !raw.arena || raw.arena.waymarks!==false,
+            compass: !raw.arena || raw.arena.compass!==false },
+    customElements: Array.isArray(raw.customElements) ? raw.customElements.filter(function(c){
+      return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
+    steps: []
+  };
+  var steps = Array.isArray(raw.steps) && raw.steps.length ? raw.steps : [{title:"ステップ1",note:"",elements:[]}];
+  steps.forEach(function(s){
+    var step = { title: typeof s.title==="string"?s.title:"",
+                 note: typeof s.note==="string"?s.note:"", elements:[] };
+    (Array.isArray(s.elements)?s.elements:[]).forEach(function(e){
+      if(!e || !ELEMENT_TYPES[e.type]) return;
+      var el = makeElement(e.type, null, Number(e.x)||0, Number(e.y)||0);
+      for(var k in e){ if(k!=="id" && k!=="type") el[k]=e[k]; }
+      el.id = typeof e.id==="string" && e.id ? e.id : uid();
+      el.x = r2(Number(el.x)||0); el.y = r2(Number(el.y)||0);
+      el.rotation = Number(el.rotation)||0;
+      el.scale = clamp(Number(el.scale)||1, 0.1, 5);
+      step.elements.push(el);
+    });
+    d.steps.push(step);
+  });
+  return d;
+}
+
+/* ---------- 自動保存 ---------- */
+var saveTimer = null;
+function autosave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{
+      localStorage.setItem(LS_KEY, JSON.stringify({deck:deck, stepIdx:stepIdx}));
+      $("#saveState").textContent = "ブラウザに自動保存済み";
+    }catch(e){ $("#saveState").textContent = "自動保存できませんでした"; }
+  }, 250);
+}
+function loadSaved(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(!raw) return null;
+    var data = JSON.parse(raw);
+    return {deck:normalizeDeck(data.deck), stepIdx: clamp(data.stepIdx|0,0,999)};
+  }catch(e){ return null; }
+}
+
+/* ---------- Undo / Redo ---------- */
+function pushUndo(){
+  undoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
+  if(undoStack.length>60) undoStack.shift();
+  redoStack.length = 0;
+  syncUndoBtns();
+}
+function restore(json){
+  var data = JSON.parse(json);
+  deck = normalizeDeck(data.deck);
+  stepIdx = clamp(data.stepIdx|0, 0, deck.steps.length-1);
+  selId = null;
+  renderAll(); autosave();
+}
+function undo(){ if(!undoStack.length) return;
+  redoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
+  restore(undoStack.pop()); syncUndoBtns(); }
+function redo(){ if(!redoStack.length) return;
+  undoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
+  restore(redoStack.pop()); syncUndoBtns(); }
+function syncUndoBtns(){
+  $("#btnUndo").disabled = !undoStack.length;
+  $("#btnRedo").disabled = !redoStack.length;
+}
+
+/* ================================================================
+   描画
+   ================================================================ */
+var WAYMARKS = [
+  {mark:"A", color:"#ef4444", ang:-90}, {mark:"B", color:"#facc15", ang:0},
+  {mark:"C", color:"#38bdf8", ang:90},  {mark:"D", color:"#a78bfa", ang:180},
+  {mark:"1", color:"#ef4444", ang:-45}, {mark:"2", color:"#facc15", ang:45},
+  {mark:"3", color:"#38bdf8", ang:135}, {mark:"4", color:"#a78bfa", ang:-135}
+];
+function arenaSVG(){
+  var R = deck.arena.radius, s = "";
+  var shape = deck.arena.shape==="square"
+    ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"'
+    : '<circle r="'+R+'"';
+  s += shape+' fill="#1a1f2c" stroke="#4a5578" stroke-width="0.28"/>';
+  /* 5mごとの補助リング／グリッド */
+  var g = "";
+  for(var d=5; d<R; d+=5){
+    g += deck.arena.shape==="square"
+      ? '<rect x="'+(-d)+'" y="'+(-d)+'" width="'+(d*2)+'" height="'+(d*2)+'" fill="none" stroke="#2b3247" stroke-width="0.09"/>'
+      : '<circle r="'+d+'" fill="none" stroke="#2b3247" stroke-width="0.09"/>';
+  }
+  g += '<line x1="'+(-R)+'" y1="0" x2="'+R+'" y2="0" stroke="#2b3247" stroke-width="0.09"/>'+
+       '<line x1="0" y1="'+(-R)+'" x2="0" y2="'+R+'" stroke="#2b3247" stroke-width="0.09"/>';
+  var clipId = "arenaClip";
+  s += '<clipPath id="'+clipId+'">'+(deck.arena.shape==="square"
+      ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"/>'
+      : '<circle r="'+R+'"/>')+'</clipPath>';
+  s += '<g clip-path="url(#'+clipId+')">'+g+'</g>';
+  if(deck.arena.waymarks){
+    WAYMARKS.forEach(function(w){
+      var a = w.ang*Math.PI/180, rr = R-2.2;
+      var x = Math.cos(a)*rr, y = Math.sin(a)*rr;
+      s += '<g transform="translate('+r2(x)+' '+r2(y)+')" opacity="0.85">'+
+        '<circle r="1.15" fill="'+w.color+'" fill-opacity="0.22" stroke="'+w.color+'" stroke-width="0.14"/>'+
+        centerText(w.mark,1.2,w.color)+'</g>';
+    });
+  }
+  if(deck.arena.compass){
+    var dirs = [["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
+    dirs.forEach(function(d){
+      s += '<text x="'+(d[1]*(R+2.6))+'" y="'+(d[2]*(R+2.6))+'" text-anchor="middle" dominant-baseline="central" '+
+        'font-size="2" font-weight="900" fill="'+(d[0]==="N"?"#e8b34b":"#7d87a3")+'">'+d[0]+'</text>';
+    });
+  }
+  return s;
+}
+function elementSVG(el, interactive){
+  var def = ELEMENT_TYPES[el.type];
+  if(!def) return "";
+  var t = 'translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+') scale('+(el.scale||1)+')';
+  return '<g class="el" '+(interactive?'data-id="'+el.id+'"':"")+' transform="'+t+'">'+def.draw(el)+'</g>';
+}
+function selectionSVG(){
+  if(playing || !selId) return "";
+  var el = findEl(selId); if(!el) return "";
+  var def = ELEMENT_TYPES[el.type];
+  var rad = Math.max(1.4, def.radius(el)*(el.scale||1)) + 0.7;
+  var s = '<g transform="translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+')">'+
+    '<circle r="'+r2(rad)+'" fill="none" stroke="#e8b34b" stroke-width="0.14" stroke-dasharray="0.7 0.5"/>'+
+    '<line x1="0" y1="'+(-rad)+'" x2="0" y2="'+(-rad-1.7)+'" stroke="#e8b34b" stroke-width="0.12"/>'+
+    '<circle class="handle" data-handle="rotate" cx="0" cy="'+(-rad-2.3)+'" r="0.95" fill="#e8b34b" stroke="#14161c" stroke-width="0.14"/>'+
+    '<text x="0" y="'+(-rad-2.3)+'" text-anchor="middle" dominant-baseline="central" font-size="1.15" fill="#14161c" font-weight="900" pointer-events="none">↻</text>'+
+    '<circle class="handle" data-handle="scale" cx="'+r2(rad*0.72)+'" cy="'+r2(rad*0.72)+'" r="0.95" fill="#4b8fe8" stroke="#14161c" stroke-width="0.14"/>'+
+    '<text x="'+r2(rad*0.72)+'" y="'+r2(rad*0.72)+'" text-anchor="middle" dominant-baseline="central" font-size="1.05" fill="#fff" font-weight="900" pointer-events="none">⤢</text>';
+  if(el.type==="tether"){
+    s += '<circle class="handle" data-handle="end" cx="'+(el.dx*(el.scale||1))+'" cy="'+(el.dy*(el.scale||1))+
+      '" r="1.05" fill="#57c98a" stroke="#14161c" stroke-width="0.14"/>'+
+      '<text x="'+(el.dx*(el.scale||1))+'" y="'+(el.dy*(el.scale||1))+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#14161c" font-weight="900" pointer-events="none">＋</text>';
+  }
+  return s+"</g>";
+}
+function renderStage(){
+  var step = curStep();
+  var R = deck.arena.radius;
+  var vb = R + 5;
+  var stage = $("#stage");
+  stage.setAttribute("viewBox", (-vb)+" "+(-vb)+" "+(vb*2)+" "+(vb*2));
+  var s = arenaSVG();
+  step.elements.forEach(function(el){ s += elementSVG(el, !playing); });
+  s += selectionSVG();
+  stage.innerHTML = s;
+  $("#stepTitle").value = step.title;
+  $("#stepNote").value = step.note;
+  $("#playCount").textContent = (stepIdx+1)+" / "+deck.steps.length;
+  $("#btnPrev").disabled = stepIdx<=0;
+  $("#btnNext").disabled = stepIdx>=deck.steps.length-1;
+}
+function thumbSVG(step){
+  var R = deck.arena.radius, vb = R+3;
+  var s = '<svg viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'" aria-hidden="true">';
+  s += deck.arena.shape==="square"
+    ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>'
+    : '<circle r="'+R+'" fill="#1a1f2c" stroke="#4a5578" stroke-width="0.5"/>';
+  step.elements.forEach(function(el){ s += elementSVG(el,false); });
+  return s+"</svg>";
+}
+function renderSteps(){
+  var bar = $("#stepsBar");
+  var s = "";
+  deck.steps.forEach(function(step,i){
+    s += '<button class="step-card'+(i===stepIdx?" active":"")+'" data-step="'+i+'">'+
+      '<span class="sn">'+(i+1)+'</span>'+thumbSVG(step)+
+      '<div class="st">'+esc(step.title||("ステップ"+(i+1)))+'</div></button>';
+  });
+  s += '<div class="step-tools">'+
+    '<button class="btn" id="btnStepAdd" title="現在の配置を引き継いで次のステップを追加">＋ 配置引き継ぎ</button>'+
+    '<button class="btn" id="btnStepBlank" title="空のステップを追加">＋ 空ステップ</button></div>'+
+    '<div id="stepOps">'+
+    '<button class="btn" id="btnStepDup">複製</button>'+
+    '<button class="btn" id="btnStepLeft" title="左へ移動">◀ 左へ</button>'+
+    '<button class="btn" id="btnStepRight" title="右へ移動">右へ ▶</button>'+
+    '<button class="btn danger" id="btnStepDel">削除</button></div>';
+  bar.innerHTML = s;
+  bar.querySelectorAll("[data-step]").forEach(function(b){
+    b.addEventListener("click", function(){ gotoStep(Number(b.dataset.step)); });
+  });
+  $("#btnStepAdd").addEventListener("click", function(){ addStep(true); });
+  $("#btnStepBlank").addEventListener("click", function(){ addStep(false); });
+  $("#btnStepDup").addEventListener("click", duplicateStep);
+  $("#btnStepLeft").addEventListener("click", function(){ moveStep(-1); });
+  $("#btnStepRight").addEventListener("click", function(){ moveStep(1); });
+  $("#btnStepDel").addEventListener("click", deleteStep);
+  var active = bar.querySelector(".step-card.active");
+  if(active) active.scrollIntoView({block:"nearest", inline:"nearest"});
+}
+function gotoStep(i){
+  stepIdx = clamp(i, 0, deck.steps.length-1);
+  selId = null;
+  renderStage(); renderSteps(); renderProps(); autosave();
+}
+function addStep(inherit){
+  pushUndo();
+  var base = inherit ? clone(curStep().elements) : [];
+  base.forEach(function(el){ el.id = uid(); });
+  deck.steps.splice(stepIdx+1, 0, {title:"", note:"", elements:base});
+  stepIdx++; selId = null;
+  renderAll(); autosave();
+  $("#stepTitle").focus();
+}
+function duplicateStep(){
+  pushUndo();
+  var c = clone(curStep());
+  c.elements.forEach(function(el){ el.id = uid(); });
+  deck.steps.splice(stepIdx+1, 0, c);
+  stepIdx++; selId = null;
+  renderAll(); autosave();
+}
+function moveStep(dir){
+  var j = stepIdx+dir;
+  if(j<0 || j>=deck.steps.length) return;
+  pushUndo();
+  var t = deck.steps[stepIdx]; deck.steps[stepIdx]=deck.steps[j]; deck.steps[j]=t;
+  stepIdx = j;
+  renderAll(); autosave();
+}
+function deleteStep(){
+  if(deck.steps.length<=1){ toast("ステップは最低1つ必要です"); return; }
+  pushUndo();
+  deck.steps.splice(stepIdx,1);
+  stepIdx = clamp(stepIdx,0,deck.steps.length-1);
+  selId = null;
+  renderAll(); autosave();
+}
+
+/* ================================================================
+   パレット（レジストリ＋プリセット＋カスタム要素から自動生成）
+   ================================================================ */
+function paletteIcon(type, preset){
+  var el = makeElement(type, preset, 0, 0);
+  var def = ELEMENT_TYPES[type];
+  var rad = Math.max(1.6, def.radius(el));
+  /* 大きいAOEはアイコン用に縮小して収める */
+  var vb = Math.min(rad+1.2, 9);
+  return '<svg viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'" aria-hidden="true">'+
+    def.draw(el)+'</svg>';
+}
+function renderPalette(){
+  var pal = $("#palette");
+  var cats = [];
+  PALETTE.forEach(function(item){
+    var cat = ELEMENT_TYPES[item.type].category;
+    if(cats.indexOf(cat)<0) cats.push(cat);
+  });
+  var s = "";
+  cats.forEach(function(cat){
+    s += '<div class="panel-h">'+esc(cat)+'</div><div class="pal-grid">';
+    PALETTE.forEach(function(item,i){
+      if(ELEMENT_TYPES[item.type].category!==cat) return;
+      s += '<button class="pal-btn" data-pal="'+i+'" title="クリックで中央に追加／ドラッグで好きな位置へ">'+
+        paletteIcon(item.type,item.preset)+'<span>'+esc(item.label)+'</span></button>';
+    });
+    s += '</div>';
+  });
+  s += '<div class="panel-h">カスタム要素</div>';
+  if(deck.customElements.length){
+    s += '<div class="pal-grid">';
+    deck.customElements.forEach(function(c,i){
+      s += '<button class="pal-btn" data-custom="'+i+'" title="クリックで追加／ドラッグで好きな位置へ">'+
+        paletteIcon(c.type,c.props)+'<span>'+esc(c.name)+'</span>'+
+        '<span class="del" data-del-custom="'+i+'" title="このカスタム要素を削除">×</span></button>';
+    });
+    s += '</div>';
+  }else{
+    s += '<p class="pal-hint">要素を選択して右パネルの「パレットに保存」を押すと、名前・色・形を変えた自作要素をここに保存して再利用できます。</p>';
+  }
+  s += '<p class="pal-hint">クリックで中央に追加、フィールドへドラッグでも配置できます。配置後はドラッグ移動、黄色ハンドルで回転、青ハンドルで拡縮。</p>';
+  pal.innerHTML = s;
+  pal.querySelectorAll("[data-pal]").forEach(function(b){
+    attachPaletteDrag(b, function(){ var it=PALETTE[Number(b.dataset.pal)];
+      return {type:it.type, preset:it.preset}; });
+  });
+  pal.querySelectorAll("[data-custom]").forEach(function(b){
+    attachPaletteDrag(b, function(){ var c=deck.customElements[Number(b.dataset.custom)];
+      return c ? {type:c.type, preset:clone(c.props)} : null; });
+  });
+  pal.querySelectorAll("[data-del-custom]").forEach(function(x){
+    x.addEventListener("pointerdown", function(ev){ ev.stopPropagation(); });
+    x.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      pushUndo();
+      deck.customElements.splice(Number(x.dataset.delCustom),1);
+      renderPalette(); autosave();
+      toast("カスタム要素を削除しました");
+    });
+  });
+}
+function addElementAt(type, preset, x, y){
+  pushUndo();
+  var el = makeElement(type, preset, snapVal(x), snapVal(y));
+  curStep().elements.push(el);
+  selId = el.id;
+  renderStage(); renderSteps(); renderProps(); autosave();
+  return el;
+}
+function attachPaletteDrag(btn, getItem){
+  btn.addEventListener("pointerdown", function(ev){
+    if(ev.button!==undefined && ev.button!==0) return;
+    var startX=ev.clientX, startY=ev.clientY, moved=false;
+    function onMove(e){
+      if(Math.hypot(e.clientX-startX,e.clientY-startY)>7) moved=true;
+    }
+    function onUp(e){
+      window.removeEventListener("pointermove",onMove);
+      window.removeEventListener("pointerup",onUp);
+      var item = getItem(); if(!item) return;
+      var p = clientToStage(e.clientX,e.clientY);
+      if(moved && p.inside){
+        addElementAt(item.type, item.preset, p.x, p.y);
+      }else if(!moved){
+        var n = curStep().elements.length;
+        addElementAt(item.type, item.preset, (n%5-2)*1.6, (n%3-1)*1.6);
+      }
+    }
+    window.addEventListener("pointermove",onMove);
+    window.addEventListener("pointerup",onUp);
+  });
+}
+
+/* ================================================================
+   プロパティパネル（レジストリのprops定義から自動生成）
+   ================================================================ */
+function propRowHTML(p, value){
+  var id = "prop_"+p.key;
+  var s = '<div class="prop-row"><label for="'+id+'">'+esc(p.label)+'</label>';
+  if(p.kind==="range"){
+    s += '<input type="range" id="'+id+'" data-key="'+p.key+'" min="'+p.min+'" max="'+p.max+
+      '" step="'+(p.step||0.1)+'" value="'+value+'"><span class="val" id="'+id+'_val">'+value+'</span>';
+  }else if(p.kind==="color"){
+    s += '<input type="color" id="'+id+'" data-key="'+p.key+'" value="'+esc(value||"#ffffff")+'">';
+  }else if(p.kind==="select"){
+    s += '<select id="'+id+'" data-key="'+p.key+'">';
+    p.options.forEach(function(o){
+      s += '<option value="'+esc(o.value)+'"'+(String(o.value)===String(value)?" selected":"")+'>'+esc(o.label)+'</option>';
+    });
+    s += '</select>';
+  }else if(p.kind==="check"){
+    s += '<input type="checkbox" id="'+id+'" data-key="'+p.key+'"'+(value?" checked":"")+' style="width:22px;height:22px;accent-color:var(--accent)">';
+  }else if(p.kind==="number"){
+    s += '<input type="number" id="'+id+'" data-key="'+p.key+'" min="'+(p.min!=null?p.min:"")+
+      '" max="'+(p.max!=null?p.max:"")+'" step="'+(p.step||1)+'" value="'+value+'">';
+  }else{
+    s += '<input type="text" id="'+id+'" data-key="'+p.key+'" value="'+esc(value==null?"":value)+'">';
+  }
+  return s+"</div>";
+}
+function bindPropInputs(container, getTarget, onChange){
+  container.querySelectorAll("[data-key]").forEach(function(input){
+    var key = input.dataset.key;
+    var started = false;
+    input.addEventListener("focus", function(){ started=false; });
+    input.addEventListener("input", function(){
+      if(!started){ pushUndo(); started=true; }
+      var target = getTarget(); if(!target) return;
+      var v;
+      if(input.type==="checkbox") v = input.checked;
+      else if(input.type==="range" || input.type==="number") v = Number(input.value);
+      else v = input.value;
+      /* 数字selectは数値に戻す */
+      if(input.tagName==="SELECT" && v!=="" && !isNaN(Number(v)) && /^-?\d+$/.test(v)) v = Number(v);
+      target[key] = v;
+      var valEl = document.getElementById(input.id+"_val");
+      if(valEl) valEl.textContent = v;
+      onChange(key, v);
+    });
+    input.addEventListener("change", function(){ started=false; autosave(); renderSteps(); });
+  });
+}
+function renderProps(){
+  var box = $("#props");
+  var el = selId ? findEl(selId) : null;
+  if(!el){
+    var a = deck.arena;
+    box.innerHTML =
+      '<div class="panel-h">フィールド設定</div><div class="arena-ctl">'+
+      propRowHTML(P("shape","形状","select",{options:[{value:"circle",label:"円形"},{value:"square",label:"四角"}]}), a.shape)+
+      propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
+      propRowHTML(P("waymarks","マーカー表示","check"), a.waymarks)+
+      propRowHTML(P("compass","方角表示","check"), a.compass)+
+      '</div>'+
+      '<div class="panel-h">要素の編集</div>'+
+      '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
+      'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
+    bindPropInputs(box, function(){ return deck.arena; }, function(){
+      renderStage(); renderSteps();
+    });
+    return;
+  }
+  var def = ELEMENT_TYPES[el.type];
+  var s = '<div class="panel-h">選択中の要素</div><div id="selName">'+esc(def.label)+'</div>';
+  def.props.forEach(function(p){ s += propRowHTML(p, el[p.key]); });
+  s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
+  s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
+  s += propRowHTML(P("x","X座標(m)","number",{step:0.5}), el.x);
+  s += propRowHTML(P("y","Y座標(m)","number",{step:0.5}), el.y);
+  s += '<div class="prop-actions">'+
+    '<button class="btn" id="btnDup">複製</button>'+
+    '<button class="btn danger" id="btnDel">削除</button>'+
+    '<button class="btn" id="btnFront">最前面へ</button>'+
+    '<button class="btn" id="btnBack">最背面へ</button>'+
+    '<button class="btn" id="btnSaveCustom" style="grid-column:1/-1">パレットに保存（カスタム要素）</button>'+
+    '</div>';
+  box.innerHTML = s;
+  bindPropInputs(box, function(){ return findEl(selId); }, function(key, v){
+    var cur = findEl(selId);
+    if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
+    if(key==="mark" && cur){
+      var wm = {A:"#ef4444",B:"#facc15",C:"#38bdf8",D:"#a78bfa","1":"#ef4444","2":"#facc15","3":"#38bdf8","4":"#a78bfa"};
+      if(wm[v]){ cur.color = wm[v]; renderProps(); }
+    }
+    renderStage();
+  });
+  $("#btnDup").addEventListener("click", duplicateSelected);
+  $("#btnDel").addEventListener("click", deleteSelected);
+  $("#btnFront").addEventListener("click", function(){ reorderSelected(1); });
+  $("#btnBack").addEventListener("click", function(){ reorderSelected(-1); });
+  $("#btnSaveCustom").addEventListener("click", saveAsCustom);
+}
+function duplicateSelected(){
+  var el = selId && findEl(selId); if(!el) return;
+  pushUndo();
+  var c = clone(el); c.id = uid(); c.x = r2(c.x+2); c.y = r2(c.y+2);
+  curStep().elements.push(c);
+  selId = c.id;
+  renderStage(); renderSteps(); renderProps(); autosave();
+}
+function deleteSelected(){
+  if(!selId) return;
+  pushUndo();
+  var els = curStep().elements;
+  for(var i=0;i<els.length;i++) if(els[i].id===selId){ els.splice(i,1); break; }
+  selId = null;
+  renderStage(); renderSteps(); renderProps(); autosave();
+}
+function reorderSelected(dir){
+  var els = curStep().elements;
+  var i = els.findIndex(function(e){ return e.id===selId; });
+  if(i<0) return;
+  pushUndo();
+  var el = els.splice(i,1)[0];
+  if(dir>0) els.push(el); else els.unshift(el);
+  renderStage(); renderSteps(); autosave();
+}
+function saveAsCustom(){
+  var el = selId && findEl(selId); if(!el) return;
+  var def = ELEMENT_TYPES[el.type];
+  openModal(
+    '<h2>カスタム要素として保存</h2>'+
+    '<p>現在の要素（'+esc(def.label)+'）の色・形状パラメータを、名前を付けてパレットに保存します。保存した要素はエクスポートするJSONにも含まれ、配布先でも使えます。</p>'+
+    '<div class="prop-row"><label for="customName">名前</label>'+
+    '<input type="text" id="customName" value="'+esc(def.label)+'（カスタム）"></div>'+
+    '<div class="modal-btns"><button class="btn" data-close>キャンセル</button>'+
+    '<button class="btn primary" id="btnCustomOk">保存する</button></div>'
+  );
+  $("#customName").focus(); $("#customName").select();
+  $("#btnCustomOk").addEventListener("click", function(){
+    var name = $("#customName").value.trim() || def.label;
+    var props = {};
+    Object.keys(def.defaults).forEach(function(k){ props[k] = el[k]; });
+    props.rotation = el.rotation||0; props.scale = el.scale||1;
+    pushUndo();
+    deck.customElements.push({name:name, type:el.type, props:props});
+    closeModal(); renderPalette(); autosave();
+    toast("「"+name+"」をパレットに保存しました");
+  });
+}
+
+/* ================================================================
+   フィールド上の操作（ドラッグ移動・回転・拡縮・テザー端点）
+   ================================================================ */
+function clientToStage(cx, cy){
+  var stage = $("#stage");
+  var rect = stage.getBoundingClientRect();
+  var vb = deck.arena.radius + 5;
+  var x = (cx-rect.left)/rect.width*(vb*2)-vb;
+  var y = (cy-rect.top)/rect.height*(vb*2)-vb;
+  return {x:x, y:y, inside: cx>=rect.left && cx<=rect.right && cy>=rect.top && cy<=rect.bottom};
+}
+function snapVal(v){
+  if(!snapOn) return r2(v);
+  if(Math.abs(v)<0.45) return 0;          /* 中心線スナップ */
+  return Math.round(v);                    /* 1mグリッド */
+}
+var drag = null;
+function stagePointerDown(ev){
+  if(playing) return;
+  var handleEl = ev.target.closest ? ev.target.closest("[data-handle]") : null;
+  var elNode = ev.target.closest ? ev.target.closest("[data-id]") : null;
+  var p = clientToStage(ev.clientX, ev.clientY);
+  if(handleEl && selId){
+    var el = findEl(selId); if(!el) return;
+    pushUndo();
+    drag = {mode:handleEl.dataset.handle, id:selId,
+            startAngle:Math.atan2(p.y-el.y,p.x-el.x)*180/Math.PI,
+            startRot:el.rotation||0,
+            startDist:Math.max(0.5,Math.hypot(p.x-el.x,p.y-el.y)),
+            startScale:el.scale||1};
+    ev.preventDefault();
+    return;
+  }
+  if(elNode){
+    var id = elNode.dataset.id;
+    var target = findEl(id); if(!target) return;
+    if(selId!==id){ selId=id; renderStage(); renderProps(); }
+    pushUndo();
+    drag = {mode:"move", id:id, dx:p.x-target.x, dy:p.y-target.y, moved:false};
+    ev.preventDefault();
+    return;
+  }
+  if(selId){ selId=null; renderStage(); renderProps(); }
+}
+function stagePointerMove(ev){
+  if(!drag) return;
+  var el = findEl(drag.id); if(!el){ drag=null; return; }
+  var p = clientToStage(ev.clientX, ev.clientY);
+  if(drag.mode==="move"){
+    el.x = snapVal(p.x-drag.dx);
+    el.y = snapVal(p.y-drag.dy);
+    drag.moved = true;
+  }else if(drag.mode==="rotate"){
+    var ang = Math.atan2(p.y-el.y,p.x-el.x)*180/Math.PI;
+    var rot = drag.startRot + (ang-drag.startAngle);
+    if(snapOn) rot = Math.round(rot/15)*15;
+    el.rotation = r2(((rot+540)%360)-180);
+  }else if(drag.mode==="scale"){
+    var dist = Math.max(0.5,Math.hypot(p.x-el.x,p.y-el.y));
+    el.scale = r2(clamp(drag.startScale*dist/drag.startDist, 0.2, 4));
+  }else if(drag.mode==="end"){
+    /* 回転・拡縮を打ち消してローカル座標へ */
+    var a = -(el.rotation||0)*Math.PI/180;
+    var lx = p.x-el.x, ly = p.y-el.y;
+    var rx = lx*Math.cos(a)-ly*Math.sin(a), ry = lx*Math.sin(a)+ly*Math.cos(a);
+    el.dx = snapVal(rx/(el.scale||1));
+    el.dy = snapVal(ry/(el.scale||1));
+  }
+  renderStage();
+}
+function stagePointerUp(){
+  if(!drag) return;
+  var wasMove = drag.mode==="move" && !drag.moved;
+  drag = null;
+  if(wasMove){ undoStack.pop(); syncUndoBtns(); }  /* クリックだけなら履歴に残さない */
+  renderStage(); renderSteps(); renderProps(); autosave();
+}
+
+/* ================================================================
+   モーダル・トースト
+   ================================================================ */
+var toastTimer = null;
+function toast(msg){
+  var t = $("#toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+}
+function openModal(html){
+  $("#modal").innerHTML = html;
+  $("#modalBack").classList.add("open");
+  $("#modal").querySelectorAll("[data-close]").forEach(function(b){
+    b.addEventListener("click", closeModal);
+  });
+}
+function closeModal(){ $("#modalBack").classList.remove("open"); }
+
+/* ================================================================
+   インポート／エクスポート
+   ================================================================ */
+function exportJSON(){
+  return JSON.stringify(deck, null, 2);
+}
+function downloadDeck(){
+  var name = (deck.title||"gimmick-deck").replace(/[\\/:*?"<>|]/g,"_") + ".json";
+  var blob = new Blob([exportJSON()], {type:"application/json"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  toast("「"+name+"」をダウンロードしました");
+}
+function importDeckText(text, sourceName){
+  var raw;
+  try{ raw = JSON.parse(text); }
+  catch(e){ toast("読み込めませんでした: JSONとして解析できません"); return false; }
+  var next;
+  try{ next = normalizeDeck(raw); }
+  catch(e){ toast("読み込めませんでした: "+e.message); return false; }
+  pushUndo();
+  deck = next; stepIdx = 0; selId = null;
+  renderAll(); autosave();
+  toast("「"+deck.title+"」を読み込みました"+(sourceName?"（"+sourceName+"）":""));
+  return true;
+}
+function importFile(file){
+  if(!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){ importDeckText(String(reader.result), file.name); };
+  reader.onerror = function(){ toast("ファイルを読めませんでした"); };
+  reader.readAsText(file);
+}
+
+/* ================================================================
+   サンプルデッキ（絶オメガ風の処理を模した例）
+   ================================================================ */
+function sampleDeck(){
+  function el(type,preset,x,y,rot){
+    var e = makeElement(type,preset,x,y);
+    if(rot) e.rotation = rot;
+    return e;
+  }
+  function party(pos){
+    return pos.map(function(p){
+      return el("player",{role:p[0],color:ROLE_COLORS[p[0]]},p[1],p[2]);
+    });
+  }
+  var boss = function(){ return el("boss",{label:"Ω",color:"#8b5cf6",r:2.4},0,-6); };
+  return normalizeDeck({
+    title:"サンプル: 絶オメガ風ギミック",
+    arena:{shape:"circle",radius:20,waymarks:true,compass:true},
+    steps:[
+      { title:"P5デルタ風: 線と塔",
+        note:"サンプルです。線（テザー）の相手と塔の人数を確認して、決められた位置へ。塔は2人ずつ入る。",
+        elements:[
+          boss(),
+          el("tower",{count:2},-10,6), el("tower",{count:2},10,6),
+          el("tether",{dx:-10,dy:12,color:"#facc15"},0,-6),
+          el("tether",{dx:10,dy:12,color:"#facc15"},0,-6)
+        ].concat(party([["MT",-3,-1],["ST",3,-1],["H1",-8,9],["H2",8,9],
+                        ["D1",-12,3],["D2",12,3],["D3",-5,13],["D4",5,13]]))
+      },
+      { title:"P5シグマ風: 頭割りと散開",
+        note:"サンプルです。頭割り対象は中央へ集まり、散開対象は外周の決め位置へ。視線（目玉）が出たら背を向ける。",
+        elements:[
+          boss(),
+          el("stack",{r:3.5},0,4),
+          el("gaze",{},0,-11),
+          el("spread",{r:2.5},-13,-2), el("spread",{r:2.5},13,-2),
+          el("aoe_circle",{r:5,color:"#f97316"},-13,10),
+          el("aoe_circle",{r:5,color:"#f97316"},13,10)
+        ].concat(party([["MT",-1.5,3],["ST",1.5,3],["H1",-1.5,6],["H2",1.5,6],
+                        ["D1",-13,-2],["D2",13,-2],["D3",-6,12],["D4",6,12]]))
+      },
+      { title:"P6風: 半面＋扇の回避",
+        note:"サンプルです。半面AOEの反対側へ寄り、扇AOEの切れ目に立つ。ノックバックは中央向きに受けて落下を防ぐ。",
+        elements:[
+          el("boss",{label:"Ω",color:"#8b5cf6",r:2.4},0,0),
+          el("aoe_half",{width:44,depth:22},0,0,90),
+          el("aoe_fan",{r:14,angle:70},0,0,-50),
+          el("knockback",{length:6},-8,8,-45),
+          el("move_arrow",{length:7},-4,12,90)
+        ].concat(party([["MT",-4,-3],["ST",-6,2],["H1",-9,-6],["H2",-11,4],
+                        ["D1",-3,6],["D2",-13,-2],["D3",-7,10],["D4",-14,7]]))
+      }
+    ]
+  });
+}
+function blankDeck(){
+  return normalizeDeck({
+    title:"新しいギミック",
+    arena:{shape:"circle",radius:20,waymarks:true,compass:true},
+    steps:[{title:"ステップ1",note:"",elements:[
+      makeElement("boss",{label:"BOSS"},0,-6)
+    ]}]
+  });
+}
+
+/* ================================================================
+   全体描画・初期化
+   ================================================================ */
+function renderAll(){
+  $("#deckTitle").value = deck.title;
+  renderPalette(); renderStage(); renderSteps(); renderProps(); syncUndoBtns();
+}
+function setPlaying(on){
+  playing = on;
+  document.body.classList.toggle("playing", on);
+  $("#btnPlay").textContent = on ? "■ 編集" : "▶ 再生";
+  selId = null;
+  renderStage(); renderProps();
+  if(on) toast("再生モード: 矢印キー／ボタンでステップ送り、Escで編集へ");
+}
+
+function init(){
+  var saved = loadSaved();
+  if(saved){ deck = saved.deck; stepIdx = clamp(saved.stepIdx,0,deck.steps.length-1); }
+  else { deck = sampleDeck(); stepIdx = 0; }
+  renderAll();
+  if(saved) $("#saveState").textContent = "前回の編集を復元しました";
+
+  var stage = $("#stage");
+  stage.addEventListener("pointerdown", stagePointerDown);
+  window.addEventListener("pointermove", stagePointerMove);
+  window.addEventListener("pointerup", stagePointerUp);
+
+  $("#deckTitle").addEventListener("input", function(){
+    deck.title = this.value; autosave();
+  });
+  var titleStarted=false, noteStarted=false;
+  $("#stepTitle").addEventListener("focus", function(){ titleStarted=false; });
+  $("#stepTitle").addEventListener("input", function(){
+    if(!titleStarted){ pushUndo(); titleStarted=true; }
+    curStep().title = this.value; autosave();
+  });
+  $("#stepTitle").addEventListener("change", renderSteps);
+  $("#stepNote").addEventListener("focus", function(){ noteStarted=false; });
+  $("#stepNote").addEventListener("input", function(){
+    if(!noteStarted){ pushUndo(); noteStarted=true; }
+    curStep().note = this.value; autosave();
+  });
+
+  $("#btnUndo").addEventListener("click", undo);
+  $("#btnRedo").addEventListener("click", redo);
+  $("#btnSnap").addEventListener("click", function(){
+    snapOn = !snapOn;
+    this.classList.toggle("on", snapOn);
+    toast(snapOn ? "スナップON（1mグリッド・中心線）" : "スナップOFF");
+  });
+  $("#btnNew").addEventListener("click", function(){
+    openModal('<h2>新規デッキ</h2><p>現在の編集内容を破棄して、新しいデッキを作りますか？'+
+      '必要な場合は先にエクスポートしてください。（「戻す」で復元もできます）</p>'+
+      '<div class="modal-btns"><button class="btn" data-close>キャンセル</button>'+
+      '<button class="btn" id="btnNewSample">サンプルを開く</button>'+
+      '<button class="btn primary" id="btnNewBlank">空のデッキを作る</button></div>');
+    $("#btnNewBlank").addEventListener("click", function(){
+      pushUndo(); deck = blankDeck(); stepIdx=0; selId=null;
+      closeModal(); renderAll(); autosave();
+    });
+    $("#btnNewSample").addEventListener("click", function(){
+      pushUndo(); deck = sampleDeck(); stepIdx=0; selId=null;
+      closeModal(); renderAll(); autosave();
+    });
+  });
+  $("#btnExport").addEventListener("click", downloadDeck);
+  $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
+  $("#fileInput").addEventListener("change", function(){
+    importFile(this.files[0]); this.value="";
+  });
+  $("#btnJson").addEventListener("click", function(){
+    openModal('<h2>JSONの貼り付け／コピー</h2>'+
+      '<p>現在のデッキのJSONです。コピーしてAIやメンバーに渡したり、受け取ったJSONを貼り付けて「読み込む」で取り込めます。</p>'+
+      '<textarea id="jsonText" spellcheck="false">'+esc(exportJSON())+'</textarea>'+
+      '<div class="modal-btns"><button class="btn" data-close>閉じる</button>'+
+      '<button class="btn" id="btnJsonCopy">コピー</button>'+
+      '<button class="btn primary" id="btnJsonLoad">貼り付け内容を読み込む</button></div>');
+    $("#btnJsonCopy").addEventListener("click", function(){
+      var ta = $("#jsonText"); ta.select();
+      var done = function(){ toast("JSONをコピーしました"); };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(ta.value).then(done, function(){
+          document.execCommand("copy"); done();
+        });
+      }else{ document.execCommand("copy"); done(); }
+    });
+    $("#btnJsonLoad").addEventListener("click", function(){
+      if(importDeckText($("#jsonText").value)) closeModal();
+    });
+  });
+  $("#btnHelp").addEventListener("click", function(){
+    openModal('<h2>使い方</h2>'+
+      '<ul>'+
+      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、テザーは緑ハンドルで端点を動かせます。</li>'+
+      '<li><b>編集</b>: 要素をクリックすると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更、カスタム要素としての保存もここから。</li>'+
+      '<li><b>ステップ</b>: 下の一覧で切り替え。「＋配置引き継ぎ」で前ステップの配置をコピーして次を作れます。各ステップにタイトルと説明文が付けられます。</li>'+
+      '<li><b>再生</b>: 「▶ 再生」で編集UIを隠してステップ送り表示。矢印キーでも送れます。</li>'+
+      '<li><b>配布</b>: 「エクスポート」でJSONファイルを保存し、メンバーに渡してください。受け取った人は「インポート」またはファイルのドラッグ＆ドロップで開けます。サーバーには何も保存されません。</li>'+
+      '<li><b>自動保存</b>: 編集中の内容はこのブラウザ内に自動保存され、閉じても次回開いたときに復元されます。</li>'+
+      '</ul>'+
+      '<h2>JSON形式（AIとの受け渡し用）</h2>'+
+      '<p>座標はアリーナ中心が原点、単位はメートル。xは右が正、yは下が正（北はy負方向）です。要素の <code>type</code> と主なパラメータ:</p>'+
+      '<pre>player{role,color,label} boss/enemy{r,color,label}\n'+
+      'aoe_circle{r} aoe_fan{r,angle} aoe_line{length,width}\n'+
+      'aoe_donut{rOuter,rInner} aoe_cross{length,width}\n'+
+      'aoe_half{width,depth} aoe_ring{r}  ※AOE共通: color,opacity\n'+
+      'stack{r} spread{r} tower{r,count} gaze{r}\n'+
+      'knockback{length} move_arrow{length,width}\n'+
+      'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
+      'waymark{mark} marker_num{num} marker_shape{shape}\n'+
+      'marker_stop{label} badge{label} text{label,size}\n'+
+      '共通: id,type,x,y,rotation(度,時計回り),scale</pre>'+
+      '<p>扇・直線・半面・矢印は初期状態で北（上）向きです。<code>rotation</code> で向きを変えます。</p>'+
+      '<div class="modal-btns"><button class="btn primary" data-close>閉じる</button></div>');
+  });
+  $("#btnPlay").addEventListener("click", function(){ setPlaying(!playing); });
+  $("#btnExitPlay").addEventListener("click", function(){ setPlaying(false); });
+  $("#btnPrev").addEventListener("click", function(){ gotoStep(stepIdx-1); });
+  $("#btnNext").addEventListener("click", function(){ gotoStep(stepIdx+1); });
+  $("#modalBack").addEventListener("click", function(ev){
+    if(ev.target===this) closeModal();
+  });
+
+  /* ドラッグ＆ドロップでインポート */
+  var dragDepth = 0;
+  window.addEventListener("dragenter", function(ev){
+    ev.preventDefault(); dragDepth++;
+    $("#dropHint").classList.add("show");
+  });
+  window.addEventListener("dragover", function(ev){ ev.preventDefault(); });
+  window.addEventListener("dragleave", function(){
+    dragDepth--; if(dragDepth<=0){ dragDepth=0; $("#dropHint").classList.remove("show"); }
+  });
+  window.addEventListener("drop", function(ev){
+    ev.preventDefault(); dragDepth=0;
+    $("#dropHint").classList.remove("show");
+    if(ev.dataTransfer && ev.dataTransfer.files.length) importFile(ev.dataTransfer.files[0]);
+  });
+
+  document.addEventListener("keydown", function(ev){
+    var tag = (ev.target.tagName||"").toLowerCase();
+    var typing = tag==="input" || tag==="textarea" || tag==="select";
+    if(ev.key==="Escape"){
+      if($("#modalBack").classList.contains("open")){ closeModal(); return; }
+      if(playing){ setPlaying(false); return; }
+      if(selId){ selId=null; renderStage(); renderProps(); }
+      return;
+    }
+    if(typing) return;
+    if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==="z"){ ev.preventDefault(); undo(); return; }
+    if((ev.ctrlKey||ev.metaKey) && (ev.key.toLowerCase()==="y" ||
+       (ev.shiftKey && ev.key.toLowerCase()==="z"))){ ev.preventDefault(); redo(); return; }
+    if(playing){
+      if(ev.key==="ArrowRight" || ev.key===" "){ ev.preventDefault(); gotoStep(stepIdx+1); }
+      if(ev.key==="ArrowLeft"){ ev.preventDefault(); gotoStep(stepIdx-1); }
+      return;
+    }
+    if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==="d"){
+      ev.preventDefault(); duplicateSelected(); return;
+    }
+    if(ev.key==="Delete" || ev.key==="Backspace"){
+      if(selId){ ev.preventDefault(); deleteSelected(); }
+      return;
+    }
+    if(ev.key.indexOf("Arrow")===0){
+      ev.preventDefault();
+      var el = selId && findEl(selId);
+      if(el){
+        pushUndo();
+        var d = ev.shiftKey ? 0.1 : (snapOn ? 1 : 0.5);
+        if(ev.key==="ArrowLeft") el.x = r2(el.x-d);
+        if(ev.key==="ArrowRight") el.x = r2(el.x+d);
+        if(ev.key==="ArrowUp") el.y = r2(el.y-d);
+        if(ev.key==="ArrowDown") el.y = r2(el.y+d);
+        renderStage(); renderSteps(); renderProps(); autosave();
+      }else{
+        gotoStep(stepIdx + (ev.key==="ArrowRight"||ev.key==="ArrowDown" ? 1 : -1));
+      }
+    }
+  });
+}
+init();
+</script>
+</body>
+</html>
