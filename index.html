@@ -396,6 +396,23 @@ function wavyRing(r,color,width,opacity,phase){
     '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+'" stroke-width="'+width+
     '" stroke-opacity="'+opacity+'"/>';
 }
+
+/* ストラテジーボード素材風の三角矢印（太い縁取り＋白い芯線） */
+function boardArrow(cx,cy,ang,len,wid,color){
+  var ux=Math.cos(ang),uy=Math.sin(ang),px=-uy,py=ux;
+  var tip=[cx+ux*len/2,cy+uy*len/2], b1=[cx-ux*len/2+px*wid/2,cy-uy*len/2+py*wid/2],
+      b2=[cx-ux*len/2-px*wid/2,cy-uy*len/2-py*wid/2], notch=[cx-ux*len*0.08,cy-uy*len*0.08];
+  var d='M'+r2(tip[0])+' '+r2(tip[1])+' L'+r2(b1[0])+' '+r2(b1[1])+' L'+r2(notch[0])+' '+r2(notch[1])+' L'+r2(b2[0])+' '+r2(b2[1])+' Z';
+  return '<path d="'+d+'" fill="'+color+'" fill-opacity="0.32" stroke="'+color+'" stroke-opacity="0.35" stroke-width="0.42" stroke-linejoin="round"/>'+
+    '<path d="'+d+'" fill="'+shade(color,8)+'" stroke="rgba(10,6,0,.6)" stroke-width="0.09" stroke-linejoin="round"/>'+
+    '<path d="M'+r2(cx+ux*len*0.3)+' '+r2(cy+uy*len*0.3)+' L'+r2(notch[0])+' '+r2(notch[1])+'" stroke="#ffffff" stroke-opacity="0.8" stroke-width="0.1" stroke-linecap="round"/>';
+}
+function spiralPath(rMax,turns,phase){
+  var pts=[],steps=140;
+  for(var i=0;i<=steps;i++){ var t=i/steps, a=phase+t*turns*Math.PI*2, rr=rMax*Math.pow(t,0.82);
+    pts.push((i?"L":"M")+r2(Math.cos(a)*rr)+" "+r2(Math.sin(a)*rr)); }
+  return pts.join(" ");
+}
 function segmentedRing(r,color,width,opacity,segments,dashRatio){
   var c=2*Math.PI*r, seg=c/(segments||24), dash=seg*(dashRatio||0.58);
   return '<circle r="'+r+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-opacity="'+opacity+
@@ -597,6 +614,9 @@ var ELEMENT_TYPES = {
       [0.36,0.52,0.68,0.84,1].forEach(function(f,i){
         s+=wavyRing(el.r*f, i%2?"#e9d5ff":"#c084fc", 0.34-i*0.045, el.opacity*(0.95-i*0.16), i*1.7);
       });
+      /* 渦巻き（ストラテジーボードの距離減衰アイコン風の赤紫スパイラル） */
+      s+='<path d="'+spiralPath(el.r*0.97,2.6,0.6)+'" fill="none" stroke="#e11d48" stroke-opacity="'+r2(el.opacity*0.28)+'" stroke-width="'+r2(el.r*0.16)+'" stroke-linecap="round"/>'+
+        '<path d="'+spiralPath(el.r*0.97,2.6,0.6)+'" fill="none" stroke="#fda4af" stroke-opacity="'+r2(el.opacity*0.5)+'" stroke-width="'+r2(Math.max(0.07,el.r*0.045))+'" stroke-linecap="round"/>';
       /* 中心核: 黄色い円盤＋白い芯＋下向き三角 */
       var core=Math.max(0.7,el.r*0.24);
       s+='<circle r="'+r2(core*1.5)+'" fill="'+el.color+'" fill-opacity="0.18"/>'+
@@ -615,15 +635,19 @@ var ELEMENT_TYPES = {
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}), P_COLOR ],
     radius:function(el){return el.r+2.2;},
     draw:function(el){
-      /* 頭割り: 黄橙の地面リングへ、四方から太い矢印が中心を指す（ゲームの頭割りマーカー） */
+      /* 頭割り: ストラテジーボード素材風。黄橙の四方三角矢印が中心へ収束し、地面リングと中央の菱形 */
       var gid="sg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      return radialGradDef(gid,el.color,0.42)+
+      var s=radialGradDef(gid,el.color,0.34)+
         '<circle r="'+el.r+'" fill="url(#'+gid+')"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,30)+'" stroke-opacity="0.9" stroke-width="0.18"/>'+
-        '<circle r="'+r2(el.r*0.86)+'" fill="none" stroke="#ffe6b0" stroke-opacity="0.55" stroke-width="0.07"/>'+
-        chevronArrows(el.r,el.color,true,4)+
-        '<path d="M0 '+r2(el.r*0.3)+' L'+r2(el.r*0.17)+' '+r2(-el.r*0.14)+' L'+r2(-el.r*0.17)+' '+r2(-el.r*0.14)+
-        ' Z" fill="'+shade(el.color,44)+'" stroke="rgba(45,18,0,.5)" stroke-width="0.06" stroke-linejoin="round"/>';
+        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,34)+'" stroke-opacity="0.95" stroke-width="0.16"/>'+
+        '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#ffe6b0" stroke-opacity="0.5" stroke-width="0.06"/>';
+      for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
+        s+=boardArrow(Math.cos(a)*el.r*1.02,Math.sin(a)*el.r*1.02,a+Math.PI,el.r*0.95,el.r*0.78,el.color); }
+      var d=el.r*0.3;
+      s+='<path d="M0 '+r2(-d)+' L'+r2(d*0.72)+' 0 L0 '+r2(d)+' L'+r2(-d*0.72)+' 0 Z" fill="'+shade(el.color,40)+
+        '" stroke="rgba(45,18,0,.55)" stroke-width="0.06" stroke-linejoin="round"/>'+
+        '<circle r="'+r2(el.r*0.09)+'" fill="#fffbe6"/>';
+      return s;
     }
   },
   spread: {
@@ -633,21 +657,30 @@ var ELEMENT_TYPES = {
     radius:function(el){return el.r+2.2;},
     draw:function(el){
       var c=String(el.color||"").toLowerCase();
-      if(c==="#ffffff"||c==="#fff"||c==="#white"||c==="white"){
-        /* フレア: 黒い円盤に白い照準リングと外向き矢印 */
-        return '<circle r="'+el.r+'" fill="rgba(5,5,10,.55)"/>'+
-          '<circle r="'+el.r+'" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="0.16"/>'+
-          '<circle r="'+r2(el.r*0.78)+'" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="0.07"/>'+
-          chevronArrows(el.r,"#ffffff",false,4)+
-          '<circle r="'+r2(el.r*0.2)+'" fill="#ffffff"/>';
+      if(c==="#ffffff"||c==="#fff"||c==="#white"||c==="#white"||c==="white"){
+        /* フレア: ストラテジーボードの赤い逆三角＋白い照準リングと外向き小矢印 */
+        var s='<circle r="'+el.r+'" fill="rgba(20,4,6,.5)"/>'+
+          '<circle r="'+el.r+'" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="0.13"/>'+
+          '<circle r="'+r2(el.r*0.8)+'" fill="none" stroke="#fecdd3" stroke-opacity="0.45" stroke-width="0.06"/>';
+        for(var i=0;i<4;i++){ var a=i*Math.PI/2-Math.PI/2;
+          s+=boardArrow(Math.cos(a)*el.r*0.98,Math.sin(a)*el.r*0.98,a,el.r*0.62,el.r*0.5,"#ffffff"); }
+        var w=el.r*0.52;
+        s+='<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#dc2626" fill-opacity="0.4" stroke="#ef4444" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"/>'+
+          '<path d="M0 '+r2(el.r*0.58)+' L'+r2(w)+' '+r2(-el.r*0.42)+' L'+r2(-w)+' '+r2(-el.r*0.42)+' Z" fill="#b91c1c" stroke="#fecdd3" stroke-width="0.09" stroke-linejoin="round"/>'+
+          '<path d="M0 '+r2(el.r*0.3)+' L'+r2(w*0.55)+' '+r2(-el.r*0.24)+' L'+r2(-w*0.55)+' '+r2(-el.r*0.24)+' Z" fill="#f87171" fill-opacity="0.85"/>';
+        return s;
       }
-      /* 散開: 紫の地面リングから四方へ矢印が外を指す */
+      /* 散開: 紫の四方三角矢印が外を指す（ストラテジーボード素材風） */
       var gid="pg"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
-      return radialGradDef(gid,el.color,0.4)+
+      var s2=radialGradDef(gid,el.color,0.32)+
         '<circle r="'+el.r+'" fill="url(#'+gid+')"/>'+
-        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,36)+'" stroke-opacity="0.92" stroke-width="0.18"/>'+
-        '<circle r="'+r2(el.r*0.86)+'" fill="none" stroke="#e9d5ff" stroke-opacity="0.5" stroke-width="0.07"/>'+
-        chevronArrows(el.r,el.color,false,4);
+        '<circle r="'+el.r+'" fill="none" stroke="'+shade(el.color,38)+'" stroke-opacity="0.95" stroke-width="0.16"/>'+
+        '<circle r="'+r2(el.r*0.84)+'" fill="none" stroke="#e9d5ff" stroke-opacity="0.45" stroke-width="0.06"/>';
+      for(var j=0;j<4;j++){ var a2=j*Math.PI/2-Math.PI/2;
+        s2+=boardArrow(Math.cos(a2)*el.r*1.02,Math.sin(a2)*el.r*1.02,a2,el.r*0.95,el.r*0.78,el.color); }
+      s2+='<circle r="'+r2(el.r*0.2)+'" fill="'+shade(el.color,30)+'" stroke="rgba(20,0,40,.5)" stroke-width="0.06"/>'+
+        '<circle r="'+r2(el.r*0.09)+'" fill="#ffffff"/>';
+      return s2;
     }
   },
   tower: {
@@ -697,7 +730,7 @@ var ELEMENT_TYPES = {
            '" x2="'+r2(Math.cos(a)*outer)+'" y2="'+r2(-Math.sin(a)*outer)+
            '" stroke="'+el.color+'" stroke-opacity="0.8" stroke-width="0.12" stroke-linecap="round"/>';
       }
-      s+='<path d="M'+r2(-r*1.35)+' 0 Q0 '+r2(-r*1.3)+' '+r2(r*1.35)+' 0 Q0 '+r2(r*1.3)+' '+r2(-r*1.35)+
+      s+='<circle r="'+r2(r*1.28)+'" fill="none" stroke="'+el.color+'" stroke-opacity="0.35" stroke-width="0.08"/>'+'<path d="M'+r2(-r*1.35)+' 0 Q0 '+r2(-r*1.3)+' '+r2(r*1.35)+' 0 Q0 '+r2(r*1.3)+' '+r2(-r*1.35)+
         ' 0 Z" fill="#160838" stroke="'+el.color+'" stroke-width="0.18" stroke-linejoin="round"/>'+
         '<path d="M'+r2(-r*1.1)+' 0 Q0 '+r2(-r)+' '+r2(r*1.1)+' 0 Q0 '+r2(r)+' '+r2(-r*1.1)+
         ' 0 Z" fill="#2e1065" stroke="#c4b5fd" stroke-opacity="0.5" stroke-width="0.06"/>'+
@@ -710,7 +743,7 @@ var ELEMENT_TYPES = {
   },
   knockback: {
     label:"ノックバック", category:"ギミック",
-    defaults:{color:"#7dd3fc", length:6},
+    defaults:{color:"#ffd60a", length:6},
     props:[ P("length","長さ(m)","range",{min:1,max:20,step:0.5}), P_COLOR ],
     radius:function(el){return el.length/2+0.8;},
     draw:function(el){
