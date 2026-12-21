@@ -72,7 +72,10 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 .pal-btn svg{width:30px; height:30px; pointer-events:none}
 .pen-settings{margin-top:6px}
 .pen-settings .prop-row label{flex-basis:44px}
-body.pen-mode #stage,body.pen-mode #stage .el{cursor:crosshair}
+body.pen-mode #stage{cursor:crosshair}
+body.pen-mode .pal-btn:not(#btnPen){opacity:.38; pointer-events:none}
+body.pen-mode .step-tools,body.pen-mode #stepOps{opacity:.38; pointer-events:none}
+#btnPenClear{margin-top:6px; width:100%; justify-content:center}
 .pal-btn .del{
   position:absolute; top:1px; right:1px; width:20px; height:20px; border:none; border-radius:6px;
   background:transparent; color:var(--sub); font-size:13px; line-height:1; display:none;
@@ -203,6 +206,7 @@ body.playing .edit-only{display:none !important}
   .pal-btn{flex:0 0 64px; min-height:56px; touch-action:pan-x}
   .pal-btn .del{display:block; width:26px; height:26px}
   .pen-settings{flex:none; display:flex; align-items:center; gap:6px; margin:0}
+  #btnPenClear{margin-top:0; width:auto}
   .pen-settings .prop-row{margin:0}
   .pal-hint{flex:0 0 150px; margin:0; align-self:center}
   #stage{width:min(94vw, 46dvh, 540px)}
@@ -922,7 +926,7 @@ var ELEMENT_TYPES = {
     label:"ペン（フリーハンド）", category:"ツール",
     /* x,y が始点、points は始点からの相対座標の点列 [[x,y],...] */
     defaults:{color:"#ffffff", width:0.35, points:[]},
-    props:[ P("width","太さ(m)","range",{min:0.1,max:1.5,step:0.05}), P_COLOR ],
+    props:[], /* ペン書きは選択・編集UIの対象外（色・太さは描画前に設定） */
     radius:function(el){
       var pts=Array.isArray(el.points)?el.points:[], m=1;
       pts.forEach(function(p){ if(Array.isArray(p)) m=Math.max(m,Math.hypot(Number(p[0])||0,Number(p[1])||0)); });
@@ -939,16 +943,12 @@ var ELEMENT_TYPES = {
           '" stroke-width="0.32" stroke-linecap="round"/>';
       }
       if(pts.length===1){
-        return '<circle r="'+r2(Math.max(w/2,0.6))+'" fill="rgba(0,0,0,0)"/>'+
-          '<circle r="'+r2(w/2)+'" fill="'+c+'"/>';
+        return '<circle r="'+r2(w/2)+'" fill="'+c+'"/>';
       }
       var d=pts.map(function(p,i){
         return (i?"L":"M")+r2(Number(p[0]))+" "+r2(Number(p[1]));
       }).join(" ");
-      /* 細い線でもクリックで選択できるよう、透明な太い当たり判定を重ねる */
-      return '<path d="'+d+'" fill="none" stroke="rgba(0,0,0,0)" stroke-width="'+
-        r2(Math.max(w,1.4))+'" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"/>'+
-        '<path class="pen-line" d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+r2(w)+
+      return '<path class="pen-line" d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+r2(w)+
         '" stroke-linecap="round" stroke-linejoin="round"/>';
     }
   }
@@ -1010,6 +1010,7 @@ var coarsePointer = !!(window.matchMedia && window.matchMedia("(pointer:coarse)"
 var penColor = "#ffffff";  // 次に描く線の色
 var penWidth = 0.35;       // 次に描く線の太さ(m)
 var undoStack = [], redoStack = [];
+var penUndoStack = [], penRedoStack = [];  /* ペン書き専用履歴（ストローク単位） */
 
 function makeElement(type, preset, x, y){
   var def = ELEMENT_TYPES[type];
@@ -1146,29 +1147,102 @@ function loadSaved(){
   }catch(e){ return null; }
 }
 
-/* ---------- Undo / Redo ---------- */
-function pushUndo(){
-  undoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
+/* ---------- Undo / Redo ----------
+   通常履歴とペン履歴は分離する。通常履歴の復元では現在のペン書きを保持し、
+   ペン履歴の復元ではペン以外の要素を保持する。どちらも相手を巻き戻さない。
+   ステップ構成の変更・デッキ差し替えだけは全体を復元する（pushUndo(true)）。 */
+function deckSnapshot(preservePen){
+  return JSON.stringify({deck:deck, stepIdx:stepIdx, preservePen:!!preservePen});
+}
+function pushUndo(fullRestore){
+  undoStack.push(deckSnapshot(!fullRestore));
   if(undoStack.length>60) undoStack.shift();
   redoStack.length = 0;
   syncUndoBtns();
 }
+function penSnapshot(stepIndex){
+  var step = deck.steps[stepIndex], pens = [];
+  if(step) step.elements.forEach(function(el,i){
+    if(el.type==="pen") pens.push({index:i, el:clone(el)});
+  });
+  return {stepIdx:stepIndex, pens:pens};
+}
+function applyPenSnapshot(snap){
+  var step = deck.steps[snap.stepIdx];
+  if(!step) return false;
+  var els = step.elements.filter(function(el){ return el.type!=="pen"; });
+  snap.pens.slice().sort(function(a,b){ return a.index-b.index; }).forEach(function(p){
+    els.splice(Math.min(p.index, els.length), 0, clone(p.el));
+  });
+  step.elements = els;
+  return true;
+}
+function pushPenUndo(){
+  penUndoStack.push(penSnapshot(stepIdx));
+  if(penUndoStack.length>60) penUndoStack.shift();
+  penRedoStack.length = 0;
+  syncUndoBtns();
+}
+function clearPenHistory(){
+  penUndoStack.length = 0; penRedoStack.length = 0;
+  syncUndoBtns();
+}
+function penUndo(){
+  if(drag || !penUndoStack.length) return;
+  var snap = penUndoStack.pop();
+  penRedoStack.push(penSnapshot(snap.stepIdx));
+  if(applyPenSnapshot(snap)) stepIdx = snap.stepIdx;
+  selId = null;
+  renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
+}
+function penRedo(){
+  if(drag || !penRedoStack.length) return;
+  var snap = penRedoStack.pop();
+  penUndoStack.push(penSnapshot(snap.stepIdx));
+  if(applyPenSnapshot(snap)) stepIdx = snap.stepIdx;
+  selId = null;
+  renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
+}
+function clearPenStrokes(){
+  if(!curStep().elements.some(function(el){ return el.type==="pen"; })) return;
+  pushPenUndo();
+  curStep().elements = curStep().elements.filter(function(el){ return el.type!=="pen"; });
+  selId = null;
+  renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
+}
 function restore(json){
   var data = JSON.parse(json);
+  var currentPens = deck ? deck.steps.map(function(_,i){ return penSnapshot(i); }) : [];
   deck = normalizeDeck(data.deck);
+  if(data.preservePen && currentPens.length===deck.steps.length){
+    currentPens.forEach(applyPenSnapshot);
+  }else{
+    penUndoStack.length = 0; penRedoStack.length = 0;
+  }
   stepIdx = clamp(data.stepIdx|0, 0, deck.steps.length-1);
   selId = null;
   renderAll(); autosave();
 }
-function undo(){ if(!undoStack.length) return;
-  redoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
-  restore(undoStack.pop()); syncUndoBtns(); }
-function redo(){ if(!redoStack.length) return;
-  undoStack.push(JSON.stringify({deck:deck, stepIdx:stepIdx}));
-  restore(redoStack.pop()); syncUndoBtns(); }
+function undo(){
+  if(penMode){ penUndo(); return; }
+  if(drag || !undoStack.length) return;
+  var entry = undoStack.pop();
+  redoStack.push(deckSnapshot(JSON.parse(entry).preservePen));
+  restore(entry); syncUndoBtns();
+}
+function redo(){
+  if(penMode){ penRedo(); return; }
+  if(drag || !redoStack.length) return;
+  var entry = redoStack.pop();
+  undoStack.push(deckSnapshot(JSON.parse(entry).preservePen));
+  restore(entry); syncUndoBtns();
+}
 function syncUndoBtns(){
-  $("#btnUndo").disabled = !undoStack.length;
-  $("#btnRedo").disabled = !redoStack.length;
+  $("#btnUndo").disabled = penMode ? !penUndoStack.length : !undoStack.length;
+  $("#btnRedo").disabled = penMode ? !penRedoStack.length : !redoStack.length;
+  var clearBtn = $("#btnPenClear");
+  if(clearBtn) clearBtn.disabled =
+    !curStep().elements.some(function(el){ return el.type==="pen"; });
 }
 
 /* ================================================================
@@ -1230,7 +1304,10 @@ function elementSVG(el, interactive){
       hit = '<circle r="'+r2(Math.max(def.radius(el),2.3))+'" fill="rgba(0,0,0,0)"/>';
     }
   }
-  return '<g class="el" '+(interactive?'data-id="'+el.id+'"':"")+' transform="'+t+'">'+hit+def.draw(el)+'</g>';
+  /* ペン書きは選択・移動の対象外。下の要素も触れるようポインターを素通しさせる */
+  var attrs = interactive && el.type!=="pen" ? 'data-id="'+el.id+'"' :
+              interactive ? 'style="pointer-events:none"' : "";
+  return '<g class="el" '+attrs+' transform="'+t+'">'+hit+def.draw(el)+'</g>';
 }
 /* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
 function handleHit(name,cx,cy){
@@ -1239,8 +1316,8 @@ function handleHit(name,cx,cy){
     '" r="1.9" fill="rgba(0,0,0,0)"/>';
 }
 function selectionSVG(){
-  if(playing || !selId) return "";
-  var el = findEl(selId); if(!el) return "";
+  if(playing || penMode || !selId) return "";
+  var el = findEl(selId); if(!el || el.type==="pen") return "";
   var def = ELEMENT_TYPES[el.type];
   if(el.type==="move_arrow"){
     /* 両端の緑ハンドルで始点・終点を自由に動かす。回転・拡縮ハンドルは出さない */
@@ -1289,7 +1366,12 @@ function renderStage(){
   var stage = $("#stage");
   stage.setAttribute("viewBox", (-vb)+" "+(-vb)+" "+(vb*2)+" "+(vb*2));
   var s = arenaSVG();
-  step.elements.forEach(function(el){ s += elementSVG(el, !playing); });
+  /* ペンモードではペン書きを最前面に描き、他の要素は触れないようにする */
+  var els = penMode
+    ? step.elements.filter(function(el){ return el.type!=="pen"; })
+        .concat(step.elements.filter(function(el){ return el.type==="pen"; }))
+    : step.elements;
+  els.forEach(function(el){ s += elementSVG(el, !playing && !penMode); });
   s += selectionSVG();
   stage.innerHTML = s;
   $("#stepTitle").value = step.title;
@@ -1339,39 +1421,43 @@ function renderSteps(){
 function gotoStep(i){
   stepIdx = clamp(i, 0, deck.steps.length-1);
   selId = null;
-  renderStage(); renderSteps(); renderProps(); autosave();
+  renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
 }
 function addStep(inherit){
-  pushUndo();
+  pushUndo(true);
   var base = inherit ? clone(curStep().elements) : [];
   base.forEach(function(el){ el.id = uid(); });
   deck.steps.splice(stepIdx+1, 0, {title:"", note:"", elements:base});
   stepIdx++; selId = null;
+  clearPenHistory();
   renderAll(); autosave();
   $("#stepTitle").focus();
 }
 function duplicateStep(){
-  pushUndo();
+  pushUndo(true);
   var c = clone(curStep());
   c.elements.forEach(function(el){ el.id = uid(); });
   deck.steps.splice(stepIdx+1, 0, c);
   stepIdx++; selId = null;
+  clearPenHistory();
   renderAll(); autosave();
 }
 function moveStep(dir){
   var j = stepIdx+dir;
   if(j<0 || j>=deck.steps.length) return;
-  pushUndo();
+  pushUndo(true);
   var t = deck.steps[stepIdx]; deck.steps[stepIdx]=deck.steps[j]; deck.steps[j]=t;
   stepIdx = j;
+  clearPenHistory();
   renderAll(); autosave();
 }
 function deleteStep(){
   if(deck.steps.length<=1){ toast("ステップは最低1つ必要です"); return; }
-  pushUndo();
+  pushUndo(true);
   deck.steps.splice(stepIdx,1);
   stepIdx = clamp(stepIdx,0,deck.steps.length-1);
   selId = null;
+  clearPenHistory();
   renderAll(); autosave();
 }
 
@@ -1405,8 +1491,10 @@ function renderPalette(){
     '<input type="color" id="penColor" value="'+esc(penColor)+'"></div>'+
     '<div class="prop-row"><label for="penWidth">太さ</label>'+
     '<input type="range" id="penWidth" min="0.1" max="1.5" step="0.05" value="'+penWidth+'">'+
-    '<span class="val" id="penWidth_val">'+penWidth+'</span></div></div>'+
-    (penMode ? '<p class="pal-hint">ペン使用中: フィールドをドラッグして描画。もう一度「ペン」を押すかEscで終了。</p>' : "");
+    '<span class="val" id="penWidth_val">'+penWidth+'</span></div>'+
+    (penMode ? '<button class="btn" id="btnPenClear" title="このステップのペン書きを全消去">ペン書きを全消去</button>' : "")+
+    '</div>'+
+    (penMode ? '<p class="pal-hint">ペン使用中: ドラッグで描画。戻す／進むはペン書きのみ。Escで終了。</p>' : "");
   cats.forEach(function(cat){
     s += '<div class="panel-h">'+esc(cat)+'</div><div class="pal-grid">';
     PALETTE.forEach(function(item,i){
@@ -1436,6 +1524,7 @@ function renderPalette(){
     penWidth = Number(this.value);
     $("#penWidth_val").textContent = penWidth;
   });
+  if($("#btnPenClear")) $("#btnPenClear").addEventListener("click", clearPenStrokes);
   pal.querySelectorAll("[data-pal]").forEach(function(b){
     attachPaletteDrag(b, function(){ var it=PALETTE[Number(b.dataset.pal)];
       return {type:it.type, preset:it.preset}; });
@@ -1457,16 +1546,18 @@ function renderPalette(){
 }
 function setPenMode(on){
   penMode = !!on && !playing;
+  if(penMode) selId = null;
   document.body.classList.toggle("pen-mode", penMode);
-  renderPalette();
+  renderPalette(); renderStage(); renderProps(); syncUndoBtns();
   if(penMode) toast("ペンツール: フィールドをドラッグして描画（Escで終了）");
 }
 function addElementAt(type, preset, x, y){
   if(penMode) setPenMode(false);
-  pushUndo();
+  if(type==="pen") pushPenUndo(); else pushUndo();
   var el = makeElement(type, preset, snapVal(x), snapVal(y));
+  if(type==="pen") el.points = sanitizePenPoints(el.points);
   curStep().elements.push(el);
-  selId = el.id;
+  selId = type==="pen" ? null : el.id;
   renderStage(); renderSteps(); renderProps(); autosave();
   return el;
 }
@@ -1553,6 +1644,7 @@ function bindPropInputs(container, getTarget, onChange){
 function renderProps(){
   var box = $("#props");
   var el = selId ? findEl(selId) : null;
+  if(el && el.type==="pen"){ el = null; selId = null; }
   if(!el){
     var a = deck.arena;
     box.innerHTML =
@@ -1575,8 +1667,6 @@ function renderProps(){
   def.props.forEach(function(p){ s += propRowHTML(p, el[p.key]); });
   if(el.type==="move_arrow"){
     s += '<p class="pal-hint">緑ハンドルで始点・終点を自由に動かせます。太さは長さによらず一定です。X/Y座標は始点です。</p>';
-  }else if(el.type==="pen"){
-    s += '<p class="pal-hint">フリーハンドの線です。ドラッグで移動、赤い×で削除できます。色・太さの変更は次に描く線にも反映されます。</p>';
   }else{
     s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
     s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
@@ -1594,11 +1684,6 @@ function renderProps(){
   bindPropInputs(box, function(){ return findEl(selId); }, function(key, v){
     var cur = findEl(selId);
     if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
-    if(cur && cur.type==="pen" && (key==="color" || key==="width")){
-      /* 描いた線の色・太さを変えたら、次に描く線の設定にも引き継ぐ */
-      if(key==="color") penColor = v; else penWidth = Number(v);
-      renderPalette();
-    }
     if(key==="mark" && cur){
       var wm = {A:"#c05f5f",B:"#c9a94e",C:"#6f9ab8",D:"#9a8ab8","1":"#c05f5f","2":"#c9a94e","3":"#6f9ab8","4":"#9a8ab8"};
       if(wm[v]){ cur.color = wm[v]; renderProps(); }
@@ -1612,7 +1697,7 @@ function renderProps(){
   $("#btnSaveCustom").addEventListener("click", saveAsCustom);
 }
 function duplicateSelected(){
-  var el = selId && findEl(selId); if(!el) return;
+  var el = selId && findEl(selId); if(!el || el.type==="pen") return;
   pushUndo();
   var c = clone(el); c.id = uid(); c.x = r2(c.x+2); c.y = r2(c.y+2);
   curStep().elements.push(c);
@@ -1620,7 +1705,8 @@ function duplicateSelected(){
   renderStage(); renderSteps(); renderProps(); autosave();
 }
 function deleteSelected(){
-  if(!selId) return;
+  var el = selId && findEl(selId);
+  if(!el || el.type==="pen") return;
   pushUndo();
   var els = curStep().elements;
   for(var i=0;i<els.length;i++) if(els[i].id===selId){ els.splice(i,1); break; }
@@ -1628,6 +1714,8 @@ function deleteSelected(){
   renderStage(); renderSteps(); renderProps(); autosave();
 }
 function reorderSelected(dir){
+  var sel = selId && findEl(selId);
+  if(!sel || sel.type==="pen") return;
   var els = curStep().elements;
   var i = els.findIndex(function(e){ return e.id===selId; });
   if(i<0) return;
@@ -1637,7 +1725,7 @@ function reorderSelected(dir){
   renderStage(); renderSteps(); autosave();
 }
 function saveAsCustom(){
-  var el = selId && findEl(selId); if(!el) return;
+  var el = selId && findEl(selId); if(!el || el.type==="pen") return;
   var def = ELEMENT_TYPES[el.type];
   openModal(
     '<h2>カスタム要素として保存</h2>'+
@@ -1684,11 +1772,11 @@ function stagePointerDown(ev){
   if(ev.button!==undefined && ev.button!==0) return;
   var p = clientToStage(ev.clientX, ev.clientY);
   if(penMode){
-    /* ペン使用中は要素ドラッグ・ハンドルより描画を優先する（モードを明確に分ける） */
-    pushUndo();
+    /* ペンモードでは描画のみ。他の要素・ハンドルは触れない */
+    pushPenUndo();
     var pen = makeElement("pen", {color:penColor, width:penWidth, points:[[0,0]]}, r2(p.x), r2(p.y));
     curStep().elements.push(pen);
-    selId = pen.id;
+    selId = null;
     drag = {mode:"pen", id:pen.id, lastX:p.x, lastY:p.y};
     renderStage();
     ev.preventDefault();
@@ -1697,7 +1785,7 @@ function stagePointerDown(ev){
   var handleEl = ev.target.closest ? ev.target.closest("[data-handle]") : null;
   var elNode = ev.target.closest ? ev.target.closest("[data-id]") : null;
   if(handleEl && selId){
-    var el = findEl(selId); if(!el) return;
+    var el = findEl(selId); if(!el || el.type==="pen") return;
     if(handleEl.dataset.handle==="delete"){ deleteSelected(); ev.preventDefault(); return; }
     pushUndo();
     drag = {mode:handleEl.dataset.handle, id:selId,
@@ -1711,7 +1799,7 @@ function stagePointerDown(ev){
   }
   if(elNode){
     var id = elNode.dataset.id;
-    var target = findEl(id); if(!target) return;
+    var target = findEl(id); if(!target || target.type==="pen") return;
     if(selId!==id){ selId=id; renderStage(); renderProps(); }
     pushUndo();
     drag = {mode:"move", id:id, dx:p.x-target.x, dy:p.y-target.y, moved:false};
@@ -1768,7 +1856,7 @@ function stagePointerUp(){
   var wasMove = drag.mode==="move" && !drag.moved;
   drag = null;
   if(wasMove){ undoStack.pop(); syncUndoBtns(); }  /* クリックだけなら履歴に残さない */
-  renderStage(); renderSteps(); renderProps(); autosave();
+  renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
 }
 
 /* ================================================================
@@ -1813,8 +1901,9 @@ function importDeckText(text, sourceName){
   var next;
   try{ next = normalizeDeck(raw); }
   catch(e){ toast("読み込めませんでした: "+e.message); return false; }
-  pushUndo();
+  pushUndo(true);
   deck = next; stepIdx = 0; selId = null;
+  clearPenHistory();
   renderAll(); autosave();
   toast("「"+deck.title+"」を読み込みました"+(sourceName?"（"+sourceName+"）":""));
   return true;
@@ -1957,7 +2046,7 @@ function setPlaying(on){
   document.body.classList.toggle("playing", on);
   $("#btnPlay").textContent = on ? "■ 編集" : "▶ 再生";
   selId = null;
-  renderStage(); renderProps();
+  renderStage(); renderProps(); syncUndoBtns();
   if(on) toast("再生モード: 矢印キー／ボタンでステップ送り、Escで編集へ");
 }
 
@@ -2004,7 +2093,8 @@ function init(){
       '<div class="modal-btns"><button class="btn" data-close>キャンセル</button>'+
       '<button class="btn primary" id="btnNewBlank">空のデッキを作る</button></div>');
     $("#btnNewBlank").addEventListener("click", function(){
-      pushUndo(); deck = blankDeck(); stepIdx=0; selId=null;
+      pushUndo(true); deck = blankDeck(); stepIdx=0; selId=null;
+      clearPenHistory();
       closeModal(); renderAll(); autosave();
     });
   });
@@ -2038,7 +2128,7 @@ function init(){
     openModal('<h2>使い方</h2>'+
       '<ul>'+
       '<li>パレットの要素をクリック（スマホはタップ）で中央に追加、ドラッグで好きな位置へ。置いた要素はドラッグで移動、ハンドルで回転・拡縮・削除、右パネルで色などを編集。</li>'+
-      '<li>ペン（Pキー）で自由に線が描けます。Escで終了。</li>'+
+      '<li>ペン（Pキー）で自由に線が描けます。ペン使用中の戻す／進むはペン書きのみ。Escで終了。</li>'+
       '<li>ステップは下部で追加・複製・並べ替え。各ステップにタイトルと説明文を付けられます。</li>'+
       '<li>「▶ 再生」でスライド表示。矢印キー／ボタンでステップ送り。</li>'+
       '<li>編集内容はブラウザに自動保存。「エクスポート／インポート」でファイルとして配布、「画像書き出し」でPNG保存（スマホは長押し保存）。</li>'+
@@ -2091,19 +2181,19 @@ function init(){
       return;
     }
     if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==="d"){
-      ev.preventDefault(); duplicateSelected(); return;
+      ev.preventDefault(); if(!penMode) duplicateSelected(); return;
     }
     if(!ev.ctrlKey && !ev.metaKey && ev.key.toLowerCase()==="p"){
       setPenMode(!penMode); return;
     }
     if(ev.key==="Delete" || ev.key==="Backspace"){
-      if(selId){ ev.preventDefault(); deleteSelected(); }
+      if(selId && !penMode){ ev.preventDefault(); deleteSelected(); }
       return;
     }
     if(ev.key.indexOf("Arrow")===0){
       ev.preventDefault();
-      var el = selId && findEl(selId);
-      if(el){
+      var el = !penMode && selId && findEl(selId);
+      if(el && el.type!=="pen"){
         pushUndo();
         var d = ev.shiftKey ? 0.1 : (snapOn ? 1 : 0.5);
         if(ev.key==="ArrowLeft") el.x = r2(el.x-d);
