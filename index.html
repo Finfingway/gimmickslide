@@ -832,17 +832,20 @@ var ELEMENT_TYPES = {
   tether: {
     label:"テザー／鎖", category:"ギミック",
     /* x,y が始点、dx,dy が終点へのオフセット（二点指定）。
-       テザーは明るいオレンジの線、鎖は赤いシンプルな線で見分ける */
-    defaults:{color:"#ff8c1a", dx:8, dy:0, style:"line", width:0.28},
+       テザーも鎖も同じ線に統一し、色はプリセットから選ぶ */
+    defaults:{color:"#ff8c1a", dx:8, dy:0, style:"line", width:0.32},
     props:[ P("style","種類","select",{options:[
-              {value:"line",label:"線"},{value:"chain",label:"鎖"},
+              {value:"line",label:"線"},
               {value:"arrow",label:"矢印付き線"},{value:"dash",label:"破線"}]}),
-            P("width","太さ","range",{min:0.1,max:0.8,step:0.04}), P_COLOR ],
+            P("width","太さ","range",{min:0.1,max:0.8,step:0.04}),
+            P("color","色","select",{options:[
+              {value:"#22c55e",label:"緑"},{value:"#2f9bff",label:"青"},
+              {value:"#ff8c1a",label:"オレンジ"},{value:"#e03131",label:"赤"}]}) ],
     radius:function(el){return Math.hypot(el.dx,el.dy)/2+0.6;},
     draw:function(el){
       var x=el.dx, y=el.dy;
       var s="";
-      /* 鎖は赤いシンプルな実線（色はプリセット／設定の el.color） */
+      /* テザー／鎖共通のシンプルな線（色はプリセットの el.color） */
       var dash = el.style==="dash" ? ' stroke-dasharray="0.9 0.6"' : "";
       s+='<line x1="0" y1="0" x2="'+x+'" y2="'+y+'" stroke="'+el.color+'" stroke-width="'+el.width+'" stroke-linecap="round"'+dash+'/>';
       if(el.style==="arrow"){
@@ -953,8 +956,7 @@ var PALETTE = [
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
   {type:"move_arrow", label:"移動矢印"},
-  {type:"tether", label:"テザー"},
-  {type:"tether", label:"鎖", preset:{style:"chain",color:"#c1272d",width:0.42}},
+  {type:"tether", label:"テザー／鎖"},
   {type:"marker_attack", label:"アタック"},
   {type:"marker_bind", label:"バインド"},
   {type:"marker_ignore", label:"禁止"},
@@ -1031,15 +1033,28 @@ function sanitizePenPoints(points){
   }
   return out.length ? out : [[0,0]];
 }
-/* 旧デフォルト色の鎖（灰）・テザー（黄）を新デフォルト（深い赤／明るいオレンジ）へ。
-   ユーザーが変えた色はそのまま残す。回転・拡縮は二点形式へ畳み込む */
+/* テザー／鎖は線に統一。旧データの style:"chain" は線として扱い、
+   色はプリセット（緑・青・オレンジ・赤）のうち一番近いものへ寄せる。
+   回転・拡縮は二点形式へ畳み込む */
+var TETHER_COLORS=["#22c55e","#2f9bff","#ff8c1a","#e03131"];
+function nearestTetherColor(c){
+  var m=/^#([0-9a-f]{6})$/i.exec(String(c||""));
+  if(!m) return "#ff8c1a";
+  var n=parseInt(m[1],16), r=n>>16, g=(n>>8)&255, b=n&255, best=TETHER_COLORS[0], bd=1e9;
+  TETHER_COLORS.forEach(function(pc){
+    var pn=parseInt(pc.slice(1),16);
+    var d=(r-(pn>>16))**2+(g-((pn>>8)&255))**2+(b-(pn&255))**2;
+    if(d<bd){ bd=d; best=pc; }
+  });
+  return best;
+}
 function normalizeTetherProps(props){
   var p=Object.assign({},props||{});
-  var styles=["line","chain","arrow","dash"];
+  var styles=["line","arrow","dash"];
+  var oldColor=String(p.color||"").toLowerCase();
+  if(p.style==="chain" && (oldColor==="#aeb6c4" || !oldColor)) p.color="#e03131";
   if(styles.indexOf(p.style)<0) p.style="line";
-  var c=String(p.color||"").toLowerCase();
-  if(p.style==="chain" && (c==="#aeb6c4" || !c)) p.color="#c1272d";
-  if(p.style!=="chain" && (c==="#facc15" || !c)) p.color="#ff8c1a";
+  p.color=nearestTetherColor(p.color);
   var dx=isFinite(Number(p.dx))?Number(p.dx):8;
   var dy=isFinite(Number(p.dy))?Number(p.dy):0;
   var rot=(Number(p.rotation)||0)*Math.PI/180;
@@ -1745,13 +1760,6 @@ function renderProps(){
   bindPropInputs(box, function(){ return findEl(selId); }, function(key, v){
     var cur = findEl(selId);
     if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
-    if(key==="style" && cur && cur.type==="tether"){
-      /* 種類を切り替えたら、デフォルト色のままなら鎖=深い赤／テザー=明るいオレンジへ追従 */
-      var cc=String(cur.color||"").toLowerCase();
-      if(v==="chain" && (cc==="#ff8c1a"||cc==="#facc15")) cur.color="#c1272d";
-      if(v!=="chain" && cc==="#c1272d") cur.color="#ff8c1a";
-      renderProps();
-    }
     if(key==="mark" && cur){
       var wm = {A:"#c05f5f",B:"#c9a94e",C:"#6f9ab8",D:"#9a8ab8","1":"#c05f5f","2":"#c9a94e","3":"#6f9ab8","4":"#9a8ab8"};
       if(wm[v]){ cur.color = wm[v]; renderProps(); }
