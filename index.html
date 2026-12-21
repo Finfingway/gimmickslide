@@ -20,7 +20,7 @@ html,body{height:100%}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
-  display:grid; grid-template-rows:auto 1fr auto; height:100dvh; overflow:hidden;
+  display:grid; grid-template-rows:auto 1fr auto auto; height:100dvh; overflow:hidden;
   font-size:14px;
 }
 button{font-family:inherit; cursor:pointer}
@@ -121,7 +121,7 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 /* ---------- steps strip ---------- */
 #stepsBar{
   background:var(--panel); border-top:1px solid var(--line);
-  padding:8px 12px calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  padding:8px 12px;
   display:flex; gap:10px; align-items:stretch; overflow-x:auto; overflow-y:hidden;
 }
 .step-card{
@@ -137,6 +137,11 @@ input,select,textarea{font-family:inherit; color:var(--text)}
 .step-tools .btn{justify-content:center; padding:6px 10px; font-size:12.5px}
 #stepOps{display:flex; flex-direction:column; gap:5px; justify-content:center; flex:0 0 auto}
 #stepOps .btn{padding:5px 9px; font-size:12px; min-height:32px; justify-content:center}
+#rightsNotice{
+  background:var(--panel); border-top:1px solid var(--line); color:var(--sub);
+  font-size:10.5px; line-height:1.45; text-align:right;
+  padding:4px 12px calc(4px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+}
 
 /* ---------- play mode ---------- */
 body.playing #palette,body.playing #props,body.playing #stepsBar{display:none}
@@ -196,6 +201,7 @@ body.playing .edit-only{display:none !important}
   body.playing #stageBox{flex:1; min-height:0}
   body.playing #stage{width:min(94vw, calc(100dvh - 340px))}
   #saveState{display:none}
+  #rightsNotice{text-align:center; font-size:10px; padding-left:8px; padding-right:8px}
 }
 </style>
 </head>
@@ -251,6 +257,7 @@ body.playing .edit-only{display:none !important}
 </div>
 
 <footer id="stepsBar" aria-label="ステップ一覧"></footer>
+<div id="rightsNotice">本ツールは非公式のファンツールであり、株式会社スクウェア・エニックスとは関係ありません。FINAL FANTASY XIV は株式会社スクウェア・エニックスの商標または登録商標です。© SQUARE ENIX</div>
 
 <div id="modalBack"><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="toast"></div>
