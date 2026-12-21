@@ -374,17 +374,6 @@ function groundCircle(r,color,fillOpacity){
   return '<circle r="'+r2(r)+'" fill="'+color+'" fill-opacity="'+(fillOpacity==null?0.1:fillOpacity)+'"/>'+
     '<circle r="'+r2(r)+'" fill="none" stroke="'+color+'" stroke-opacity="0.9" stroke-width="0.16"/>';
 }
-/* 距離減衰の波紋リング（わずかに波打つ同心円） */
-function waveRing(r,color,width,opacity,phase){
-  var pts=[], steps=96;
-  for(var i=0;i<=steps;i++){
-    var a=i/steps*Math.PI*2;
-    var rr=r+Math.sin(a*9+(phase||0))*r*0.03;
-    pts.push((i?"L":"M")+r2(Math.cos(a)*rr)+" "+r2(Math.sin(a)*rr));
-  }
-  return '<path d="'+pts.join(" ")+' Z" fill="none" stroke="'+color+
-    '" stroke-width="'+width+'" stroke-opacity="'+opacity+'"/>';
-}
 function targetCircle(r,color,label,labelSize){
   /* 敵の足元のターゲットサークル＋正面の突起 */
   var s='<circle r="'+r+'" fill="rgba(22,18,20,.66)" stroke="#b85550" stroke-width="0.14"/>'+
@@ -551,18 +540,48 @@ var ELEMENT_TYPES = {
   },
   aoe_ring: {
     label:"リング（距離減衰）", category:"AOE",
-    defaults:{color:"#ffd60a", opacity:0.85, r:6},
+    defaults:{color:"#f5b81e", opacity:0.95, r:6},
     props:[ P("r","半径(m)","range",{min:1,max:20,step:0.5}), P_COLOR, P_OPACITY ],
-    radius:function(el){return el.r+0.5;},
+    radius:function(el){return el.r;},
     draw:function(el){
-      /* 距離減衰: 黄色い中心から紫の波紋が外へ広がる（ゲームの近接マーカー） */
-      var s="";
-      [0.42,0.62,0.82,1].forEach(function(f,i){
-        s+=waveRing(el.r*f, "#9a7fd4", 0.2-i*0.03, el.opacity*(0.85-i*0.16), i*1.9);
-      });
-      var core=Math.max(0.65,el.r*0.2);
-      s+='<circle r="'+r2(core)+'" fill="'+el.color+'" fill-opacity="'+r2(el.opacity)+
-        '" stroke="rgba(60,40,0,.45)" stroke-width="0.06"/>';
+      /* 距離減衰: 外側のオレンジの太いリング＋内側の黄色い分割リング4本＋中心コア。
+         真上視点のアイコニックな表現（確定デザイン falloff-v5.svg の比率を半径にスケール）。
+         色プロパティは内側の黄色（分割リング・内円・コア）に追従し、外リングはオレンジ固定。
+         中心コアは拡大しても大きくなり過ぎないよう半径1mで頭打ちにする */
+      var R=el.r, c=el.color||"#f5b81e", op=el.opacity!=null?el.opacity:0.95;
+      var gid="fo"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs>'+
+        '<radialGradient id="'+gid+'o" cx="0.5" cy="0.5" r="0.5">'+
+        '<stop offset="0.72" stop-color="#ff7a00" stop-opacity="0"/>'+
+        '<stop offset="0.88" stop-color="#ff7a00" stop-opacity="0.25"/>'+
+        '<stop offset="0.97" stop-color="#ff8c1a" stop-opacity="0.85"/>'+
+        '<stop offset="1" stop-color="#ffa040" stop-opacity="0.95"/></radialGradient>'+
+        '<radialGradient id="'+gid+'c" cx="0.5" cy="0.5" r="0.5">'+
+        '<stop offset="0" stop-color="'+mixHex(c,"#ffffff",0.28)+'"/>'+
+        '<stop offset="0.7" stop-color="'+c+'"/>'+
+        '<stop offset="1" stop-color="'+mixHex(c,"#b97a00",0.35)+'" stop-opacity="0.85"/></radialGradient></defs>';
+      s+='<g opacity="'+r2(op)+'">';
+      /* 外側のオレンジリング（内側へ薄くフェード）＋細い縁線 */
+      s+='<circle r="'+r2(R)+'" fill="url(#'+gid+'o)"/>'+
+         '<circle r="'+r2(R)+'" fill="none" stroke="#ff8c1a" stroke-opacity="0.8" stroke-width="'+
+         r2(clamp(R*0.011,0.04,0.09))+'"/>';
+      /* 内側の黄色い分割リング4本・等間隔（斜め方向に弧、上下左右に切れ目） */
+      var segR=R*0.45, segW=clamp(R*0.05,0.08,0.4);
+      s+='<g fill="none" stroke="'+c+'" stroke-width="'+r2(segW)+'">';
+      for(var i=0;i<4;i++){
+        var a0=(18+i*90)*Math.PI/180, a1=(72+i*90)*Math.PI/180;
+        s+='<path d="M'+r2(Math.cos(a0)*segR)+' '+r2(Math.sin(a0)*segR)+
+           ' A'+r2(segR)+' '+r2(segR)+' 0 0 1 '+
+           r2(Math.cos(a1)*segR)+' '+r2(Math.sin(a1)*segR)+'"/>';
+      }
+      s+='</g>';
+      /* 薄い内円線 */
+      s+='<circle r="'+r2(R*0.397)+'" fill="none" stroke="'+c+'" stroke-opacity="0.75" stroke-width="'+
+         r2(clamp(R*0.01,0.035,0.08))+'"/>';
+      /* 中心コア（半径に比例、ただし1mで頭打ち） */
+      var coreR=Math.min(R*0.153,1);
+      s+='<circle r="'+r2(coreR)+'" fill="url(#'+gid+'c)"/>';
+      s+='</g>';
       return s;
     }
   },
