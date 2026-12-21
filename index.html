@@ -1310,7 +1310,8 @@ function arenaSVG(bgHref){
   var bg = deck.arena.background;
   var bgImg = bg ? '<image x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+
     '" href="'+(bgHref || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
-  s += '<g clip-path="url(#'+clipId+')">'+bgImg+g+'</g>';
+  /* 背景画像を使うときは補助グリッドを表示しない */
+  s += '<g clip-path="url(#'+clipId+')">'+bgImg+(bg ? "" : g)+'</g>';
   if(deck.arena.waymarks){
     WAYMARKS.forEach(function(w){
       var a = w.ang*Math.PI/180, rr = R-2.2;
@@ -1715,7 +1716,15 @@ function propRowHTML(p, value){
   }else if(p.kind==="select"){
     s += '<select id="'+id+'" data-key="'+p.key+'">';
     p.options.forEach(function(o){
-      s += '<option value="'+esc(o.value)+'"'+(String(o.value)===String(value)?" selected":"")+'>'+esc(o.label)+'</option>';
+      if(o.group){
+        s += '<optgroup label="'+esc(o.group)+'">';
+        o.options.forEach(function(oo){
+          s += '<option value="'+esc(oo.value)+'"'+(String(oo.value)===String(value)?" selected":"")+'>'+esc(oo.label)+'</option>';
+        });
+        s += '</optgroup>';
+      }else{
+        s += '<option value="'+esc(o.value)+'"'+(String(o.value)===String(value)?" selected":"")+'>'+esc(o.label)+'</option>';
+      }
     });
     s += '</select>';
   }else if(p.kind==="check"){
@@ -1758,12 +1767,13 @@ function renderProps(){
     var a = deck.arena;
     box.innerHTML =
       '<div class="panel-h">フィールド設定</div><div class="arena-ctl">'+
-      propRowHTML(P("shape","形状","select",{options:[{value:"circle",label:"円形"},{value:"square",label:"四角"}]}), a.shape)+
+      propRowHTML(P("field","フィールド","select",{options:[
+        {group:"汎用",options:[{value:"square",label:"四角"},{value:"circle",label:"円形"}]},
+        {group:"絶オメガ",options:[
+          {value:"top-p1",label:"P1"},{value:"top-p3",label:"P2・P3"},
+          {value:"top-p4",label:"P4"},{value:"top-p5",label:"P5"},
+          {value:"top-p6",label:"P6"}]}]}), a.background || a.shape)+
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
-      propRowHTML(P("background","背景","select",{options:[
-        {value:"",label:"なし"},{value:"top-p1",label:"絶オメガ P1・P2"},
-        {value:"top-p3",label:"絶オメガ P3"},{value:"top-p4",label:"絶オメガ P4"},
-        {value:"top-p5",label:"絶オメガ P5"},{value:"top-p6",label:"絶オメガ P6"}]}), a.background||"")+
       propRowHTML(P("waymarks","マーカー表示","check"), a.waymarks)+
       propRowHTML(P("compass","方角表示","check"), a.compass)+
       '</div>'+
@@ -1771,7 +1781,15 @@ function renderProps(){
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
     bindPropInputs(box, function(){ return deck.arena; }, function(key, v){
-      if(key==="background" && v){ deck.arena.shape="circle"; deck.arena.radius=20; renderProps(); }
+      if(key==="field"){
+        delete deck.arena.field;
+        if(v==="square" || v==="circle"){
+          deck.arena.shape=v; deck.arena.background="";
+        }else{
+          deck.arena.shape="circle"; deck.arena.radius=20; deck.arena.background=v;
+        }
+        renderProps();
+      }
       syncArenaBtns(); renderStage(); renderSteps();
     });
     return;
@@ -2156,9 +2174,10 @@ function syncArenaBtns(){
   $("#btnArenaSquare").classList.toggle("on", deck.arena.shape==="square");
 }
 function setArenaShape(shape){
-  if(deck.arena.shape===shape) return;
+  if(deck.arena.shape===shape && !deck.arena.background) return;
   pushUndo();
   deck.arena.shape = shape;
+  deck.arena.background = "";
   syncArenaBtns(); renderStage(); renderSteps(); renderProps(); autosave();
 }
 function renderAll(){
