@@ -461,6 +461,14 @@ function drawShapeMarker(shape){
     return disc+'<path d="M0 -0.64 L0.58 0.42 L-0.58 0.42 Z" '+main+' stroke-width="0.24"/>';
   return disc+'<circle r="0.58" '+main+' stroke-width="0.27"/>';
 }
+function drawDiceMarker(num){
+  /* サイコロ（順番指定）マーカー: 実機の奇数=青・偶数=赤を残し、
+     点の代わりに数字を入れて数えなくても分かるようにする */
+  var c = num%2 ? "#2f6fed" : "#e03131";
+  return '<circle r="1.02" fill="'+c+'" stroke="rgba(255,255,255,.85)" stroke-width="0.07"/>'+
+    '<text x="0" y="0.04" text-anchor="middle" dominant-baseline="central" font-size="1.25"'+
+    ' font-weight="700" fill="#ffffff">'+num+'</text>';
+}
 
 /* ================================================================
    要素タイプ・レジストリ
@@ -894,6 +902,13 @@ var ELEMENT_TYPES = {
     radius:function(){return 1.2;},
     draw:function(el){ return drawShapeMarker(el.shape); }
   },
+  marker_dice: {
+    label:"サイコロマーカー", category:"マーカー",
+    defaults:{num:1},
+    props:[ P("num","数字","select",{options:[1,2,3,4,5,6,7,8].map(function(n){return{value:n,label:String(n)};})}) ],
+    radius:function(){return 1.2;},
+    draw:function(el){ return drawDiceMarker(clamp(Math.round(Number(el.num)||1),1,8)); }
+  },
   text: {
     label:"テキスト", category:"マーカー",
     defaults:{label:"テキスト", color:"#e3e6ee", size:1.5},
@@ -966,6 +981,7 @@ var PALETTE = [
   {type:"marker_shape", label:"×", preset:{shape:"×"}},
   {type:"marker_shape", label:"△", preset:{shape:"△"}},
   {type:"marker_shape", label:"□", preset:{shape:"□"}},
+  {type:"marker_dice", label:"サイコロ"},
   {type:"text", label:"テキスト"}
 ];
 
@@ -1133,6 +1149,7 @@ function normalizeDeck(raw){
       if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
       if(el.type==="marker_bind") el.num = clamp(Math.round(Number(el.num)||1), 1, 3);
       if(el.type==="marker_ignore") el.num = clamp(Math.round(Number(el.num)||1), 1, 2);
+      if(el.type==="marker_dice") el.num = clamp(Math.round(Number(el.num)||1), 1, 8);
       step.elements.push(el);
     });
     d.steps.push(step);
@@ -1527,6 +1544,7 @@ function iconBounds(type, el){
     case "marker_bind": return [-1.12,-1.48,1.25,1.48];
     case "marker_ignore": return [-1.30,-1.30,1.17,1.16];
     case "marker_shape": return [-1.08,-1.08,1.08,1.08];
+    case "marker_dice": return [-1.08,-1.08,1.08,1.08];
     case "text": {
       var tw=Math.max(1.2,(el.label||"").length*el.size*0.5);
       return [-tw,-el.size*0.6,tw,el.size*0.6];
