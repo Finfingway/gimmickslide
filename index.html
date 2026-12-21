@@ -1346,8 +1346,10 @@ function selectionSVG(){
     var mlen=Math.hypot(ex-el.x,ey-el.y)||1;
     var mnx=-(ey-el.y)/mlen, mny=(ex-el.x)/mlen;
     var delx=mx+mnx*1.9, dely=my+mny*1.9;
-    return '<line x1="'+r2(el.x)+'" y1="'+r2(el.y)+'" x2="'+r2(ex)+'" y2="'+r2(ey)+
-      '" stroke="#bfa06a" stroke-width="0.12" stroke-dasharray="0.7 0.5"/>'+
+    /* テザー／鎖は線自体が単色で見えるよう、選択時の点線ガイドは重ねない */
+    return (el.type==="tether" ? "" :
+      '<line x1="'+r2(el.x)+'" y1="'+r2(el.y)+'" x2="'+r2(ex)+'" y2="'+r2(ey)+
+      '" stroke="#bfa06a" stroke-width="0.12" stroke-dasharray="0.7 0.5"/>')+
       '<circle class="handle" data-handle="start" cx="'+r2(el.x)+'" cy="'+r2(el.y)+
       '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
       '<text x="'+r2(el.x)+'" y="'+r2(el.y)+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
