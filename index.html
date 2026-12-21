@@ -794,15 +794,34 @@ var ELEMENT_TYPES = {
   },
   move_arrow: {
     label:"移動矢印", category:"ギミック",
-    defaults:{color:"#57c98a", length:6, width:0.5},
-    props:[ P("length","長さ(m)","range",{min:1,max:24,step:0.5}),
-            P("width","太さ","range",{min:0.2,max:1.4,step:0.1}), P_COLOR ],
-    radius:function(el){return el.length/2+0.6;},
-    draw:function(el){
-      var L=el.length, w=el.width;
-      return '<g transform="translate(0 '+(L/2)+')">'+
-        '<line x1="0" y1="0" x2="0" y2="'+(-L+w*1.8)+'" stroke="'+el.color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+(w*2.2)+' '+(w*1.4)+'"/>'+
-        '<path d="M0 '+(-L)+' L'+(w*1.7)+' '+(-L+w*3)+' L'+(-w*1.7)+' '+(-L+w*3)+' Z" fill="'+el.color+'"/></g>';
+    /* x,y が始点、dx,dy が終点へのオフセット（テザーと同じ二点指定）。
+       太さ width は長さと独立した固定値で、長くしても太くならない */
+    defaults:{color:"#e8e8e8", dx:6, dy:0, width:0.76},
+    props:[ P("width","太さ(m)","range",{min:0.3,max:1.6,step:0.05}), P_COLOR ],
+    radius:function(el){return Math.hypot(Number(el.dx)||0,Number(el.dy)||0)/2+1.4;},
+    draw:function(el,opt){
+      var dx=Number(el.dx), dy=Number(el.dy);
+      if(!isFinite(dx)) dx=6;
+      if(!isFinite(dy)) dy=0;
+      var len=Math.hypot(dx,dy);
+      var ux=len>0.01?dx/len:1, uy=len>0.01?dy/len:0;
+      if(len<=0.01){ len=0.01; dx=ux*len; dy=uy*len; }
+      var w=clamp(Number(el.width)||0.76,0.1,3);
+      var shaft=w/2, headHalf=w*1.37;
+      var headLen=Math.min(1.7,Math.max(0.7,len*0.45));
+      var base=Math.max(0,len-headLen);
+      var nx=-uy, ny=ux;
+      function pt(along,side){
+        return r2(ux*along+nx*side)+','+r2(uy*along+ny*side);
+      }
+      var points=[pt(0,shaft),pt(base,shaft),pt(base,headHalf),pt(len,0),
+                  pt(base,-headHalf),pt(base,-shaft),pt(0,-shaft)].join(' ');
+      var poly='<polygon class="move-arrow" data-width="'+r2(w)+'" points="'+points+
+        '" fill="'+(el.color||"#e8e8e8")+'"/>';
+      /* パレットアイコンでは中心に収まるようずらす */
+      if(opt && opt.icon)
+        return '<g transform="translate('+r2(-dx/2)+' '+r2(-dy/2)+')">'+poly+'</g>';
+      return poly;
     }
   },
   tether: {
@@ -952,6 +971,27 @@ function isFlareColor(c){
   c=String(c||"").toLowerCase();
   return c==="#ffffff"||c==="#fff"||c==="white";
 }
+/* 旧形式の移動矢印（中心 x,y＋length＋rotation/scale）を
+   二点形式（始点 x,y＋終点オフセット dx,dy）へ変換する */
+function convertMoveArrowProps(props){
+  var p=Object.assign({},props||{});
+  if(p.dx!==undefined && p.dy!==undefined && isFinite(Number(p.dx)) && isFinite(Number(p.dy))){
+    p.dx=r2(Number(p.dx)); p.dy=r2(Number(p.dy));
+    p.width=clamp(Number(p.width)||0.76,0.1,3);
+  }else{
+    var L=clamp(Number(p.length)||6,0.5,60);
+    var rot=(Number(p.rotation)||0)*Math.PI/180;
+    var sc=clamp(Number(p.scale)||1,0.1,5);
+    /* 旧描画は北向き（ローカル -y 方向）が矢印の先 */
+    p.dx=r2(Math.sin(rot)*L*sc);
+    p.dy=r2(-Math.cos(rot)*L*sc);
+    /* 旧 width は破線の太さ。新形式の軸の太さに合わせて換算 */
+    p.width=clamp((Number(p.width)||0.5)*1.52,0.3,1.6);
+  }
+  delete p.length;
+  p.rotation=0; p.scale=1;
+  return p;
+}
 function normalizeDeck(raw){
   if(!raw || typeof raw!=="object") throw new Error("JSONの形式が違います");
   var d = {
@@ -965,6 +1005,8 @@ function normalizeDeck(raw){
       if(c && c.type==="marker_num") c=Object.assign({},c,{type:"marker_attack"});
       if(c && c.type==="spread" && c.props && isFlareColor(c.props.color))
         c=Object.assign({},c,{type:"flare"});
+      if(c && c.type==="move_arrow")
+        c=Object.assign({},c,{props:convertMoveArrowProps(c.props)});
       return c;
     }).filter(function(c){
       return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
@@ -984,6 +1026,18 @@ function normalizeDeck(raw){
       el.x = r2(Number(el.x)||0); el.y = r2(Number(el.y)||0);
       el.rotation = Number(el.rotation)||0;
       el.scale = clamp(Number(el.scale)||1, 0.1, 5);
+      if(el.type==="move_arrow"){
+        var hadEnds = e.dx!==undefined && e.dy!==undefined &&
+                      isFinite(Number(e.dx)) && isFinite(Number(e.dy));
+        /* デフォルト値で上書きされた el ではなく元の e で判定・変換する */
+        var mp = convertMoveArrowProps(e);
+        if(!hadEnds){
+          /* 旧形式は x,y が中心。始点へずらす */
+          el.x = r2(el.x-mp.dx/2); el.y = r2(el.y-mp.dy/2);
+        }
+        el.dx=mp.dx; el.dy=mp.dy; el.width=mp.width;
+        el.rotation=0; el.scale=1; delete el.length;
+      }
       if(el.type==="tower"){ var tc=Math.round(Number(el.count)); el.count = isFinite(tc)?clamp(tc,0,4):0; }
       if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
       if(el.type==="marker_bind") el.num = clamp(Math.round(Number(el.num)||1), 1, 3);
@@ -1095,6 +1149,25 @@ function selectionSVG(){
   if(playing || !selId) return "";
   var el = findEl(selId); if(!el) return "";
   var def = ELEMENT_TYPES[el.type];
+  if(el.type==="move_arrow"){
+    /* 両端の緑ハンドルで始点・終点を自由に動かす。回転・拡縮ハンドルは出さない */
+    var ex=el.x+(Number(el.dx)||0), ey=el.y+(Number(el.dy)||0);
+    var mx=(el.x+ex)/2, my=(el.y+ey)/2;
+    var mlen=Math.hypot(ex-el.x,ey-el.y)||1;
+    var mnx=-(ey-el.y)/mlen, mny=(ex-el.x)/mlen;
+    var delx=mx+mnx*1.9, dely=my+mny*1.9;
+    return '<line x1="'+r2(el.x)+'" y1="'+r2(el.y)+'" x2="'+r2(ex)+'" y2="'+r2(ey)+
+      '" stroke="#bfa06a" stroke-width="0.12" stroke-dasharray="0.7 0.5"/>'+
+      '<circle class="handle" data-handle="start" cx="'+r2(el.x)+'" cy="'+r2(el.y)+
+      '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
+      '<text x="'+r2(el.x)+'" y="'+r2(el.y)+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
+      '<circle class="handle" data-handle="end" cx="'+r2(ex)+'" cy="'+r2(ey)+
+      '" r="1.05" fill="#6fae86" stroke="#17191f" stroke-width="0.14"/>'+
+      '<text x="'+r2(ex)+'" y="'+r2(ey)+'" text-anchor="middle" dominant-baseline="central" font-size="1" fill="#17191f" font-weight="700" pointer-events="none">＋</text>'+
+      '<circle class="handle" data-handle="delete" cx="'+r2(delx)+'" cy="'+r2(dely)+
+      '" r="0.95" fill="#c96a6a" stroke="#17191f" stroke-width="0.14"/>'+
+      '<text x="'+r2(delx)+'" y="'+r2(dely)+'" text-anchor="middle" dominant-baseline="central" font-size="1.2" fill="#fff" font-weight="700" pointer-events="none">×</text>';
+  }
   var rad = Math.max(1.4, def.radius(el)*(el.scale||1)) + 0.7;
   var s = '<g transform="translate('+el.x+' '+el.y+') rotate('+(el.rotation||0)+')">'+
     '<circle r="'+r2(rad)+'" fill="none" stroke="#bfa06a" stroke-width="0.12" stroke-dasharray="0.7 0.5"/>'+
@@ -1371,8 +1444,12 @@ function renderProps(){
   var def = ELEMENT_TYPES[el.type];
   var s = '<div class="panel-h">選択中の要素</div><div id="selName">'+esc(def.label)+'</div>';
   def.props.forEach(function(p){ s += propRowHTML(p, el[p.key]); });
-  s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
-  s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
+  if(el.type==="move_arrow"){
+    s += '<p class="pal-hint">緑ハンドルで始点・終点を自由に動かせます。太さは長さによらず一定です。X/Y座標は始点です。</p>';
+  }else{
+    s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
+    s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
+  }
   s += propRowHTML(P("x","X座標(m)","number",{step:0.5}), el.x);
   s += propRowHTML(P("y","Y座標(m)","number",{step:0.5}), el.y);
   s += '<div class="prop-actions">'+
@@ -1448,7 +1525,7 @@ function saveAsCustom(){
 }
 
 /* ================================================================
-   フィールド上の操作（ドラッグ移動・回転・拡縮・テザー端点）
+   フィールド上の操作（ドラッグ移動・回転・拡縮・テザー／移動矢印の端点）
    ================================================================ */
 function clientToStage(cx, cy){
   var stage = $("#stage");
@@ -1474,6 +1551,7 @@ function stagePointerDown(ev){
     if(handleEl.dataset.handle==="delete"){ deleteSelected(); ev.preventDefault(); return; }
     pushUndo();
     drag = {mode:handleEl.dataset.handle, id:selId,
+            endX:el.x+(Number(el.dx)||0), endY:el.y+(Number(el.dy)||0),
             startAngle:Math.atan2(p.y-el.y,p.x-el.x)*180/Math.PI,
             startRot:el.rotation||0,
             startDist:Math.max(0.5,Math.hypot(p.x-el.x,p.y-el.y)),
@@ -1508,6 +1586,17 @@ function stagePointerMove(ev){
   }else if(drag.mode==="scale"){
     var dist = Math.max(0.5,Math.hypot(p.x-el.x,p.y-el.y));
     el.scale = r2(clamp(drag.startScale*dist/drag.startDist, 0.2, 4));
+  }else if(el.type==="move_arrow" && (drag.mode==="start" || drag.mode==="end")){
+    if(drag.mode==="end"){
+      el.dx = r2(snapVal(p.x)-el.x);
+      el.dy = r2(snapVal(p.y)-el.y);
+    }else{
+      /* 終点を固定したまま始点を動かす */
+      el.x = snapVal(p.x);
+      el.y = snapVal(p.y);
+      el.dx = r2(drag.endX-el.x);
+      el.dy = r2(drag.endY-el.y);
+    }
   }else if(drag.mode==="end"){
     /* 回転・拡縮を打ち消してローカル座標へ */
     var a = -(el.rotation||0)*Math.PI/180;
@@ -1692,7 +1781,7 @@ function init(){
   $("#btnHelp").addEventListener("click", function(){
     openModal('<h2>使い方</h2>'+
       '<ul>'+
-      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×ハンドルで削除、テザーは緑ハンドルで端点を動かせます。</li>'+
+      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×ハンドルで削除、テザーは緑ハンドルで端点、移動矢印は緑ハンドルで両端を動かせます。</li>'+
       '<li><b>編集</b>: 要素をクリックすると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更、カスタム要素としての保存もここから。</li>'+
       '<li><b>ステップ</b>: 下の一覧で切り替え。「＋配置引き継ぎ」で前ステップの配置をコピーして次を作れます。各ステップにタイトルと説明文が付けられます。</li>'+
       '<li><b>再生</b>: 「▶ 再生」で編集UIを隠してステップ送り表示。矢印キーでも送れます。</li>'+
@@ -1706,13 +1795,13 @@ function init(){
       'aoe_donut{rOuter,rInner} aoe_cross{length,width}\n'+
       'aoe_half{width,depth} aoe_ring{r}  ※AOE共通: color,opacity\n'+
       'stack{r} flare{r} tower{r,count:0-4(0=人数表示なし)} gaze{r}\n'+
-      'knockback{length} move_arrow{length,width}\n'+
+      'knockback{length} move_arrow{dx,dy,color,width} ※x,yが始点\n'+
       'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
       'waymark{mark} marker_attack{num:1-5} marker_bind{num:1-3}\n'+
       'marker_ignore{num:1-2} marker_shape{shape}\n'+
       'text{label,size}\n'+
       '共通: id,type,x,y,rotation(度,時計回り),scale</pre>'+
-      '<p>扇・直線・半面・矢印は初期状態で北（上）向きです。<code>rotation</code> で向きを変えます。</p>'+
+      '<p>扇・直線・半面は初期状態で北（上）向きです。<code>rotation</code> で向きを変えます。移動矢印は始点（x,y）と終点オフセット（dx,dy）で向きと長さが決まり、太さは長さによらず一定です。</p>'+
       '<div class="modal-btns"><button class="btn primary" data-close>閉じる</button></div>');
   });
   $("#btnPlay").addEventListener("click", function(){ setPlaying(!playing); });
