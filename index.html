@@ -123,6 +123,7 @@ body.pen-mode .step-tools,body.pen-mode #stepOps{opacity:.38; pointer-events:non
   border-radius:7px; padding:2px; cursor:pointer;
 }
 .prop-row .val{flex:0 0 44px; text-align:right; font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums}
+.prop-row input.val-num{flex:0 0 62px; width:62px; text-align:right; font-variant-numeric:tabular-nums}
 .prop-actions{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px}
 .prop-actions .btn{justify-content:center}
 #selName{font-size:15px; font-weight:900; margin:2px 0 4px}
@@ -910,6 +911,27 @@ var ELEMENT_TYPES = {
     radius:function(){return 1.2;},
     draw:function(el){ return drawDiceMarker(clamp(Math.round(Number(el.num)||1),1,8)); }
   },
+  image: {
+    label:"画像", category:"マーカー",
+    defaults:{src:"", aspect:1, width:4, opacity:1},
+    props:[ P("width","幅(m)","range",{min:1,max:24,step:0.5}),
+            P("opacity","不透明度","range",{min:0.1,max:1,step:0.05}) ],
+    radius:function(el){
+      var w=clamp(Number(el.width)||4,0.5,40), a=clamp(Number(el.aspect)||1,0.05,20);
+      return Math.max(w,w*a)/2;
+    },
+    draw:function(el){
+      var w=clamp(Number(el.width)||4,0.5,40), a=clamp(Number(el.aspect)||1,0.05,20);
+      var h=w*a, op=clamp(Number(el.opacity)==null?1:Number(el.opacity),0,1);
+      if(typeof el.src!=="string" || el.src.indexOf("data:image/")!==0){
+        return '<rect x="-1.4" y="-1.05" width="2.8" height="2.1" rx="0.2" fill="rgba(16,18,24,.62)" stroke="#7d87a3" stroke-width="0.12"/>'+
+          '<circle cx="-0.65" cy="-0.4" r="0.28" fill="#c9a45c"/>'+
+          '<path d="M-1.4 1.05 L-0.4 -0.15 L0.25 0.5 L0.75 0.05 L1.4 1.05 Z" fill="#5b84b8"/>';
+      }
+      return '<image x="'+r2(-w/2)+'" y="'+r2(-h/2)+'" width="'+r2(w)+'" height="'+r2(h)+
+        '" href="'+el.src+'" opacity="'+op+'" preserveAspectRatio="none"/>';
+    }
+  },
   text: {
     label:"テキスト", category:"マーカー",
     defaults:{label:"テキスト", color:"#e3e6ee", size:1.5},
@@ -1679,7 +1701,8 @@ function renderPalette(){
     });
     s += '</div>';
   });
-  s += '<div class="panel-h">カスタム要素</div>';
+  s += '<div class="panel-h">カスタム要素</div>'+
+    '<button class="btn" id="btnUploadImage" style="width:100%;margin-bottom:6px">画像をアップロード</button>';
   if(deck.customElements.length){
     s += '<div class="pal-grid">';
     deck.customElements.forEach(function(c,i){
@@ -1708,6 +1731,7 @@ function renderPalette(){
     attachPaletteDrag(b, function(){ var c=deck.customElements[Number(b.dataset.custom)];
       return c ? {type:c.type, preset:clone(c.props)} : null; });
   });
+  $("#btnUploadImage").addEventListener("click", uploadCustomImage);
   pal.querySelectorAll("[data-del-custom]").forEach(function(x){
     x.addEventListener("pointerdown", function(ev){ ev.stopPropagation(); });
     x.addEventListener("click", function(ev){
@@ -1718,6 +1742,40 @@ function renderPalette(){
       toast("カスタム要素を削除しました");
     });
   });
+}
+function uploadCustomImage(){
+  var input = document.createElement("input");
+  input.type = "file"; input.accept = "image/*";
+  input.addEventListener("change", function(){
+    var file = input.files && input.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        /* デッキJSONが膨らまないよう最大512pxのWebPに縮小して埋め込む */
+        var max = 512, scale = Math.min(1, max/Math.max(img.width,img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1,Math.round(img.width*scale));
+        canvas.height = Math.max(1,Math.round(img.height*scale));
+        canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+        var src = canvas.toDataURL("image/webp",0.85);
+        if(src.indexOf("data:image/webp")!==0) src = canvas.toDataURL("image/png");
+        pushUndo();
+        deck.customElements.push({
+          name: file.name.replace(/\.[^.]+$/,"") || "画像",
+          type: "image",
+          props: {src:src, aspect:r2(img.height/img.width), width:4, opacity:1}
+        });
+        renderPalette(); autosave();
+        toast("画像をカスタム要素に追加しました（"+Math.round(src.length*3/4/1024)+"KB）");
+      };
+      img.onerror = function(){ toast("画像を読み込めませんでした"); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  input.click();
 }
 function setPenMode(on){
   penMode = !!on && !playing;
@@ -1775,7 +1833,9 @@ function propRowHTML(p, value){
   var s = '<div class="prop-row"><label for="'+id+'">'+esc(p.label)+'</label>';
   if(p.kind==="range"){
     s += '<input type="range" id="'+id+'" data-key="'+p.key+'" min="'+p.min+'" max="'+p.max+
-      '" step="'+(p.step||0.1)+'" value="'+value+'"><span class="val" id="'+id+'_val">'+value+'</span>';
+      '" step="'+(p.step||0.1)+'" value="'+value+'">'+
+      '<input type="number" class="val-num" id="'+id+'_num" data-key="'+p.key+
+      '" step="'+(p.step||0.1)+'" value="'+value+'" title="数値を直接入力">';
   }else if(p.kind==="color"){
     s += '<input type="color" id="'+id+'" data-key="'+p.key+'" value="'+esc(value||"#ffffff")+'">';
   }else if(p.kind==="select"){
@@ -1817,8 +1877,12 @@ function bindPropInputs(container, getTarget, onChange){
       /* 数字selectは数値に戻す */
       if(input.tagName==="SELECT" && v!=="" && !isNaN(Number(v)) && /^-?\d+$/.test(v)) v = Number(v);
       target[key] = v;
-      var valEl = document.getElementById(input.id+"_val");
-      if(valEl) valEl.textContent = v;
+      /* スライダーと数値入力を同期（入力中の欄自体は上書きしない） */
+      var baseId = input.id.replace(/_num$/,"");
+      var rangeEl = document.getElementById(baseId);
+      var numEl = document.getElementById(baseId+"_num");
+      if(rangeEl && rangeEl!==input) rangeEl.value = v;
+      if(numEl && numEl!==input) numEl.value = v;
       onChange(key, v);
     });
     input.addEventListener("change", function(){ started=false; autosave(); renderSteps(); });
