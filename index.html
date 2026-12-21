@@ -68,7 +68,11 @@ input,select,textarea{font-family:inherit; color:var(--text)}
   touch-action:pan-y; user-select:none; position:relative;
 }
 .pal-btn:hover{border-color:var(--accent)}
+.pal-btn.on{border-color:var(--accent); color:var(--accent); background:#2c2a20}
 .pal-btn svg{width:30px; height:30px; pointer-events:none}
+.pen-settings{margin-top:6px}
+.pen-settings .prop-row label{flex-basis:44px}
+body.pen-mode #stage,body.pen-mode #stage .el{cursor:crosshair}
 .pal-btn .del{
   position:absolute; top:1px; right:1px; width:20px; height:20px; border:none; border-radius:6px;
   background:transparent; color:var(--sub); font-size:13px; line-height:1; display:none;
@@ -899,6 +903,40 @@ var ELEMENT_TYPES = {
     props:[ P_LABEL, P("size","文字サイズ","range",{min:0.7,max:4,step:0.1}), P_COLOR ],
     radius:function(el){return Math.max(1.2,(el.label||"").length*el.size*0.42);},
     draw:function(el){ return centerText(el.label||"", el.size, el.color); }
+  },
+  pen: {
+    label:"ペン（フリーハンド）", category:"ツール",
+    /* x,y が始点、points は始点からの相対座標の点列 [[x,y],...] */
+    defaults:{color:"#ffffff", width:0.35, points:[]},
+    props:[ P("width","太さ(m)","range",{min:0.1,max:1.5,step:0.05}), P_COLOR ],
+    radius:function(el){
+      var pts=Array.isArray(el.points)?el.points:[], m=1;
+      pts.forEach(function(p){ if(Array.isArray(p)) m=Math.max(m,Math.hypot(Number(p[0])||0,Number(p[1])||0)); });
+      return m;
+    },
+    draw:function(el,opt){
+      var w=clamp(Number(el.width)||0.35,0.05,3), c=el.color||"#ffffff";
+      var pts=(Array.isArray(el.points)?el.points:[]).filter(function(p){
+        return Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1]));
+      });
+      if((opt && opt.icon) || !pts.length){
+        /* パレットアイコン用のサンプル曲線 */
+        return '<path d="M-1.5 0.9 Q-0.8 -1.3 0 0 T1.5 -0.7" fill="none" stroke="'+c+
+          '" stroke-width="0.32" stroke-linecap="round"/>';
+      }
+      if(pts.length===1){
+        return '<circle r="'+r2(Math.max(w/2,0.6))+'" fill="rgba(0,0,0,0)"/>'+
+          '<circle r="'+r2(w/2)+'" fill="'+c+'"/>';
+      }
+      var d=pts.map(function(p,i){
+        return (i?"L":"M")+r2(Number(p[0]))+" "+r2(Number(p[1]));
+      }).join(" ");
+      /* 細い線でもクリックで選択できるよう、透明な太い当たり判定を重ねる */
+      return '<path d="'+d+'" fill="none" stroke="rgba(0,0,0,0)" stroke-width="'+
+        r2(Math.max(w,1.4))+'" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"/>'+
+        '<path class="pen-line" d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+r2(w)+
+        '" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
   }
 };
 
@@ -952,14 +990,17 @@ var stepIdx = 0;
 var selId = null;
 var snapOn = true;
 var playing = false;
+var penMode = false;       // ペンツール使用中は要素ドラッグより描画を優先する
+var penColor = "#ffffff";  // 次に描く線の色
+var penWidth = 0.35;       // 次に描く線の太さ(m)
 var undoStack = [], redoStack = [];
 
 function makeElement(type, preset, x, y){
   var def = ELEMENT_TYPES[type];
   var el = {id:uid(), type:type, x:r2(x||0), y:r2(y||0), rotation:0, scale:1};
   var d = def.defaults;
-  for(var k in d) el[k] = d[k];
-  if(preset) for(var k2 in preset) el[k2] = preset[k2];
+  for(var k in d) el[k] = Array.isArray(d[k]) ? clone(d[k]) : d[k];
+  if(preset) for(var k2 in preset) el[k2] = Array.isArray(preset[k2]) ? clone(preset[k2]) : preset[k2];
   return el;
 }
 function curStep(){ return deck.steps[stepIdx]; }
@@ -992,6 +1033,17 @@ function convertMoveArrowProps(props){
   p.rotation=0; p.scale=1;
   return p;
 }
+/* ペンの点列を安全な形に整える（数値の [x,y] のみ、最大2000点） */
+function sanitizePenPoints(points){
+  if(!Array.isArray(points)) return [[0,0]];
+  var out=[];
+  for(var i=0;i<points.length && out.length<2000;i++){
+    var p=points[i];
+    if(Array.isArray(p) && isFinite(Number(p[0])) && isFinite(Number(p[1])))
+      out.push([r2(clamp(Number(p[0]),-80,80)), r2(clamp(Number(p[1]),-80,80))]);
+  }
+  return out.length ? out : [[0,0]];
+}
 function normalizeDeck(raw){
   if(!raw || typeof raw!=="object") throw new Error("JSONの形式が違います");
   var d = {
@@ -1007,6 +1059,10 @@ function normalizeDeck(raw){
         c=Object.assign({},c,{type:"flare"});
       if(c && c.type==="move_arrow")
         c=Object.assign({},c,{props:convertMoveArrowProps(c.props)});
+      if(c && c.type==="pen")
+        c=Object.assign({},c,{props:Object.assign({},c.props,{
+          points:sanitizePenPoints(c.props && c.props.points),
+          width:clamp(Number(c.props && c.props.width)||0.35,0.05,3)})});
       return c;
     }).filter(function(c){
       return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
@@ -1037,6 +1093,11 @@ function normalizeDeck(raw){
         }
         el.dx=mp.dx; el.dy=mp.dy; el.width=mp.width;
         el.rotation=0; el.scale=1; delete el.length;
+      }
+      if(el.type==="pen"){
+        el.points = sanitizePenPoints(e.points);
+        el.width = clamp(Number(el.width)||0.35,0.05,3);
+        if(typeof el.color!=="string" || !el.color) el.color="#ffffff";
       }
       if(el.type==="tower"){ var tc=Math.round(Number(el.count)); el.count = isFinite(tc)?clamp(tc,0,4):0; }
       if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
@@ -1297,7 +1358,19 @@ function renderPalette(){
     var cat = ELEMENT_TYPES[item.type].category;
     if(cats.indexOf(cat)<0) cats.push(cat);
   });
-  var s = "";
+  var s = '<div class="panel-h">ツール</div>'+
+    '<div class="pal-grid"><button class="pal-btn'+(penMode?" on":"")+'" id="btnPen" '+
+    'title="ペンツール: フィールドをドラッグして自由に線を描く（もう一度押す／Escで終了）">'+
+    '<svg viewBox="-2 -2 4 4" aria-hidden="true">'+
+    '<path d="M-1.5 0.9 Q-0.8 -1.3 0 0 T1.5 -0.7" fill="none" stroke="currentColor" '+
+    'stroke-width="0.32" stroke-linecap="round"/></svg><span>ペン</span></button></div>'+
+    '<div class="pen-settings">'+
+    '<div class="prop-row"><label for="penColor">色</label>'+
+    '<input type="color" id="penColor" value="'+esc(penColor)+'"></div>'+
+    '<div class="prop-row"><label for="penWidth">太さ</label>'+
+    '<input type="range" id="penWidth" min="0.1" max="1.5" step="0.05" value="'+penWidth+'">'+
+    '<span class="val" id="penWidth_val">'+penWidth+'</span></div></div>'+
+    (penMode ? '<p class="pal-hint">ペン使用中: フィールドをドラッグして描画。もう一度「ペン」を押すかEscで終了。</p>' : "");
   cats.forEach(function(cat){
     s += '<div class="panel-h">'+esc(cat)+'</div><div class="pal-grid">';
     PALETTE.forEach(function(item,i){
@@ -1321,6 +1394,12 @@ function renderPalette(){
   }
   s += '<p class="pal-hint">クリックで中央に追加、フィールドへドラッグでも配置できます。配置後はドラッグ移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×で削除。</p>';
   pal.innerHTML = s;
+  $("#btnPen").addEventListener("click", function(){ setPenMode(!penMode); });
+  $("#penColor").addEventListener("input", function(){ penColor = this.value; });
+  $("#penWidth").addEventListener("input", function(){
+    penWidth = Number(this.value);
+    $("#penWidth_val").textContent = penWidth;
+  });
   pal.querySelectorAll("[data-pal]").forEach(function(b){
     attachPaletteDrag(b, function(){ var it=PALETTE[Number(b.dataset.pal)];
       return {type:it.type, preset:it.preset}; });
@@ -1340,7 +1419,14 @@ function renderPalette(){
     });
   });
 }
+function setPenMode(on){
+  penMode = !!on && !playing;
+  document.body.classList.toggle("pen-mode", penMode);
+  renderPalette();
+  if(penMode) toast("ペンツール: フィールドをドラッグして描画（Escで終了）");
+}
 function addElementAt(type, preset, x, y){
+  if(penMode) setPenMode(false);
   pushUndo();
   var el = makeElement(type, preset, snapVal(x), snapVal(y));
   curStep().elements.push(el);
@@ -1435,7 +1521,7 @@ function renderProps(){
       '</div>'+
       '<div class="panel-h">要素の編集</div>'+
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
-      'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
+      'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
     bindPropInputs(box, function(){ return deck.arena; }, function(){
       syncArenaBtns(); renderStage(); renderSteps();
     });
@@ -1446,6 +1532,8 @@ function renderProps(){
   def.props.forEach(function(p){ s += propRowHTML(p, el[p.key]); });
   if(el.type==="move_arrow"){
     s += '<p class="pal-hint">緑ハンドルで始点・終点を自由に動かせます。太さは長さによらず一定です。X/Y座標は始点です。</p>';
+  }else if(el.type==="pen"){
+    s += '<p class="pal-hint">フリーハンドの線です。ドラッグで移動、赤い×で削除できます。色・太さの変更は次に描く線にも反映されます。</p>';
   }else{
     s += propRowHTML(P("rotation","回転(°)","range",{min:-180,max:180,step:5}), el.rotation||0);
     s += propRowHTML(P("scale","拡縮","range",{min:0.3,max:3,step:0.05}), el.scale||1);
@@ -1463,6 +1551,11 @@ function renderProps(){
   bindPropInputs(box, function(){ return findEl(selId); }, function(key, v){
     var cur = findEl(selId);
     if(key==="role" && cur && ROLE_COLORS[v]){ cur.color = ROLE_COLORS[v]; renderProps(); }
+    if(cur && cur.type==="pen" && (key==="color" || key==="width")){
+      /* 描いた線の色・太さを変えたら、次に描く線の設定にも引き継ぐ */
+      if(key==="color") penColor = v; else penWidth = Number(v);
+      renderPalette();
+    }
     if(key==="mark" && cur){
       var wm = {A:"#c05f5f",B:"#c9a94e",C:"#6f9ab8",D:"#9a8ab8","1":"#c05f5f","2":"#c9a94e","3":"#6f9ab8","4":"#9a8ab8"};
       if(wm[v]){ cur.color = wm[v]; renderProps(); }
@@ -1515,7 +1608,9 @@ function saveAsCustom(){
   $("#btnCustomOk").addEventListener("click", function(){
     var name = $("#customName").value.trim() || def.label;
     var props = {};
-    Object.keys(def.defaults).forEach(function(k){ props[k] = el[k]; });
+    Object.keys(def.defaults).forEach(function(k){
+      props[k] = Array.isArray(el[k]) ? clone(el[k]) : el[k];
+    });
     props.rotation = el.rotation||0; props.scale = el.scale||1;
     pushUndo();
     deck.customElements.push({name:name, type:el.type, props:props});
@@ -1543,9 +1638,21 @@ function snapVal(v){
 var drag = null;
 function stagePointerDown(ev){
   if(playing) return;
+  if(ev.button!==undefined && ev.button!==0) return;
+  var p = clientToStage(ev.clientX, ev.clientY);
+  if(penMode){
+    /* ペン使用中は要素ドラッグ・ハンドルより描画を優先する（モードを明確に分ける） */
+    pushUndo();
+    var pen = makeElement("pen", {color:penColor, width:penWidth, points:[[0,0]]}, r2(p.x), r2(p.y));
+    curStep().elements.push(pen);
+    selId = pen.id;
+    drag = {mode:"pen", id:pen.id, lastX:p.x, lastY:p.y};
+    renderStage();
+    ev.preventDefault();
+    return;
+  }
   var handleEl = ev.target.closest ? ev.target.closest("[data-handle]") : null;
   var elNode = ev.target.closest ? ev.target.closest("[data-id]") : null;
-  var p = clientToStage(ev.clientX, ev.clientY);
   if(handleEl && selId){
     var el = findEl(selId); if(!el) return;
     if(handleEl.dataset.handle==="delete"){ deleteSelected(); ev.preventDefault(); return; }
@@ -1574,7 +1681,13 @@ function stagePointerMove(ev){
   if(!drag) return;
   var el = findEl(drag.id); if(!el){ drag=null; return; }
   var p = clientToStage(ev.clientX, ev.clientY);
-  if(drag.mode==="move"){
+  if(drag.mode==="pen"){
+    /* 点列が増えすぎないよう、0.25m以上動いたときだけ点を追加する（スナップは効かせない） */
+    if(Math.hypot(p.x-drag.lastX,p.y-drag.lastY)>=0.25 && el.points.length<2000){
+      el.points.push([r2(p.x-el.x), r2(p.y-el.y)]);
+      drag.lastX=p.x; drag.lastY=p.y;
+    }
+  }else if(drag.mode==="move"){
     el.x = snapVal(p.x-drag.dx);
     el.y = snapVal(p.y-drag.dy);
     drag.moved = true;
@@ -1699,6 +1812,7 @@ function renderAll(){
 }
 function setPlaying(on){
   playing = on;
+  if(on && penMode){ penMode=false; document.body.classList.remove("pen-mode"); renderPalette(); }
   document.body.classList.toggle("playing", on);
   $("#btnPlay").textContent = on ? "■ 編集" : "▶ 再生";
   selId = null;
@@ -1760,7 +1874,7 @@ function init(){
   });
   $("#btnJson").addEventListener("click", function(){
     openModal('<h2>JSONの貼り付け／コピー</h2>'+
-      '<p>現在のデッキのJSONです。コピーしてAIやメンバーに渡したり、受け取ったJSONを貼り付けて「読み込む」で取り込めます。</p>'+
+      '<p>現在のスライドのデータです。コピーしてメンバーに渡したり、受け取ったデータを貼り付けて「読み込む」で取り込めます。</p>'+
       '<textarea id="jsonText" spellcheck="false">'+esc(exportJSON())+'</textarea>'+
       '<div class="modal-btns"><button class="btn" data-close>閉じる</button>'+
       '<button class="btn" id="btnJsonCopy">コピー</button>'+
@@ -1780,28 +1894,53 @@ function init(){
   });
   $("#btnHelp").addEventListener("click", function(){
     openModal('<h2>使い方</h2>'+
+      '<p>ギミックスライドは、FF14のギミック処理を図解スライドにできるツールです。'+
+      'アカウント登録やログインは不要で、作ったスライドはファイルとして保存・配布できます。</p>'+
+      '<h2>要素を置く</h2>'+
       '<ul>'+
-      '<li><b>配置</b>: 左パレットをクリックで中央に追加、フィールドへドラッグでも置けます。配置後はドラッグで移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×ハンドルで削除、テザーは緑ハンドルで端点、移動矢印は緑ハンドルで両端を動かせます。</li>'+
-      '<li><b>編集</b>: 要素をクリックすると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更、カスタム要素としての保存もここから。</li>'+
-      '<li><b>ステップ</b>: 下の一覧で切り替え。「＋配置引き継ぎ」で前ステップの配置をコピーして次を作れます。各ステップにタイトルと説明文が付けられます。</li>'+
-      '<li><b>再生</b>: 「▶ 再生」で編集UIを隠してステップ送り表示。矢印キーでも送れます。</li>'+
-      '<li><b>配布</b>: 「エクスポート」でJSONファイルを保存し、メンバーに渡してください。受け取った人は「インポート」またはファイルのドラッグ＆ドロップで開けます。サーバーには何も保存されません。</li>'+
-      '<li><b>自動保存</b>: 編集中の内容はこのブラウザ内に自動保存され、閉じても次回開いたときに復元されます。</li>'+
+      '<li>左のパレットで要素をクリックするとフィールド中央に追加されます。フィールドへ直接ドラッグして好きな位置に置くこともできます。</li>'+
+      '<li>置いた要素はドラッグで移動できます。クリックで選択すると、黄色ハンドルで回転、青ハンドルで大きさ変更、赤い×ハンドルで削除ができます。</li>'+
+      '<li>テザーは緑ハンドルで端点、移動矢印は緑ハンドルで両端を自由に動かせます。</li>'+
+      '<li>要素を選択すると右パネルで色・大きさ・角度などを変更できます。複製・削除・前後関係の変更もここからできます。</li>'+
+      '<li>よく使う要素は、右パネルの「パレットに保存」で名前を付けて保存しておくと、次からワンクリックで置けます。</li>'+
+      '<li>上の「アリーナ ○円形／□四角」でフィールドの形を切り替えられます。何も選択していないときは、右パネルでフィールドの大きさやマーカー表示も変えられます。</li>'+
+      '<li>「スナップ」をONにすると、要素が1m単位と中心線に吸着して、きれいに揃えやすくなります。</li>'+
       '</ul>'+
-      '<h2>JSON形式（AIとの受け渡し用）</h2>'+
-      '<p>座標はアリーナ中心が原点、単位はメートル。xは右が正、yは下が正（北はy負方向）です。要素の <code>type</code> と主なパラメータ:</p>'+
-      '<pre>player{role,color,label} boss/enemy{r,color,label}\n'+
-      'aoe_circle{r} aoe_fan{r,angle} aoe_line{length,width}\n'+
-      'aoe_donut{rOuter,rInner} aoe_cross{length,width}\n'+
-      'aoe_half{width,depth} aoe_ring{r}  ※AOE共通: color,opacity\n'+
-      'stack{r} flare{r} tower{r,count:0-4(0=人数表示なし)} gaze{r}\n'+
-      'knockback{length} move_arrow{dx,dy,color,width} ※x,yが始点\n'+
-      'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
-      'waymark{mark} marker_attack{num:1-5} marker_bind{num:1-3}\n'+
-      'marker_ignore{num:1-2} marker_shape{shape}\n'+
-      'text{label,size}\n'+
-      '共通: id,type,x,y,rotation(度,時計回り),scale</pre>'+
-      '<p>扇・直線・半面は初期状態で北（上）向きです。<code>rotation</code> で向きを変えます。移動矢印は始点（x,y）と終点オフセット（dx,dy）で向きと長さが決まり、太さは長さによらず一定です。</p>'+
+      '<h2>ペンツール</h2>'+
+      '<ul>'+
+      '<li>左パレット上部の「ペン」を押す（またはPキー）とペンツールになります。フィールドをドラッグすると自由に線が描けます。</li>'+
+      '<li>色と太さは「ペン」の下で変更できます。描いた線を選択して右パネルで色・太さを変えることもできます。</li>'+
+      '<li>描いた線は通常の要素と同じように、クリックで選択して移動・削除できます。「戻す」でも消せます。</li>'+
+      '<li>ペンを終了するには、もう一度「ペン」を押すかEscキーを押してください。ペン使用中は要素のドラッグ移動はできません。</li>'+
+      '</ul>'+
+      '<h2>ステップを作る</h2>'+
+      '<ul>'+
+      '<li>下の一覧がステップ（スライドの1枚）です。クリックで切り替えられます。</li>'+
+      '<li>「＋配置引き継ぎ」は今の配置をコピーして次のステップを作ります。少しずつ動かしていく図解はこれが便利です。「＋空ステップ」は何も置いていないステップを追加します。</li>'+
+      '<li>各ステップにはタイトルと説明文を付けられます。フィールドの下の欄に書いてください。</li>'+
+      '<li>ステップの複製・左右への移動・削除は、下の一覧の右側のボタンからできます。</li>'+
+      '</ul>'+
+      '<h2>再生する</h2>'+
+      '<ul>'+
+      '<li>「▶ 再生」を押すと編集用の表示が消えて、スライドだけの表示になります。</li>'+
+      '<li>「前へ／次へ」ボタンか矢印キーでステップを送れます。Escキーか「編集に戻る」で編集画面に戻ります。</li>'+
+      '</ul>'+
+      '<h2>保存・読み込み・配布</h2>'+
+      '<ul>'+
+      '<li>編集中の内容はこのブラウザに自動保存されます。ページを閉じても、次に開いたときに続きから編集できます。</li>'+
+      '<li>「エクスポート」を押すと、スライド全体が1つのファイルとしてダウンロードされます。このファイルをメンバーに渡してください。</li>'+
+      '<li>受け取った人は「インポート」でファイルを選ぶか、ファイルをこのページにドラッグ＆ドロップすると開けます。</li>'+
+      '<li>「JSON貼付/コピー」は、ファイルではなく文字列としてスライドを受け渡ししたいときに使います。</li>'+
+      '<li>スライドの内容がサーバーに送信されることはありません。保存されるのは自分のブラウザ内と、書き出したファイルだけです。</li>'+
+      '</ul>'+
+      '<h2>ショートカット</h2>'+
+      '<ul>'+
+      '<li>Deleteキー: 選択中の要素を削除</li>'+
+      '<li>Ctrl+D: 選択中の要素を複製</li>'+
+      '<li>Ctrl+Z / Ctrl+Y: 戻す／進む</li>'+
+      '<li>Pキー: ペンツールのON/OFF、Escキー: ペン終了・選択解除</li>'+
+      '<li>矢印キー: 選択中の要素を移動（再生中はステップ送り）</li>'+
+      '</ul>'+
       '<div class="modal-btns"><button class="btn primary" data-close>閉じる</button></div>');
   });
   $("#btnPlay").addEventListener("click", function(){ setPlaying(!playing); });
@@ -1834,6 +1973,7 @@ function init(){
     if(ev.key==="Escape"){
       if($("#modalBack").classList.contains("open")){ closeModal(); return; }
       if(playing){ setPlaying(false); return; }
+      if(penMode){ setPenMode(false); return; }
       if(selId){ selId=null; renderStage(); renderProps(); }
       return;
     }
@@ -1848,6 +1988,9 @@ function init(){
     }
     if((ev.ctrlKey||ev.metaKey) && ev.key.toLowerCase()==="d"){
       ev.preventDefault(); duplicateSelected(); return;
+    }
+    if(!ev.ctrlKey && !ev.metaKey && ev.key.toLowerCase()==="p"){
+      setPenMode(!penMode); return;
     }
     if(ev.key==="Delete" || ev.key==="Backspace"){
       if(selId){ ev.preventDefault(); deleteSelected(); }
