@@ -572,8 +572,10 @@ var ELEMENT_TYPES = {
       var s='<g opacity="'+r2(op)+'">';
       s+='<circle r="'+r2(R-bandW/2)+'" fill="none" stroke="#ff8c1a" stroke-width="'+r2(bandW)+'"/>';
       /* 真ん中（分割リング・内円・コア）は半径6mのときの大きさで固定し、
-         外リングだけが拡大する。半径が小さいときだけ収まるよう縮める */
-      var k=Math.min(1,R/6), segR=2.7*k, segW=0.3*k;
+         外リングだけが拡大する。半径が小さいときだけ収まるよう縮める。
+         要素全体の拡縮（el.scale）でも真ん中が変わらないよう逆補正する */
+      var sc=el.scale||1;
+      var k=Math.min(1,R*sc/6)/sc, segR=2.7*k, segW=0.3*k;
       s+='<g fill="none" stroke="'+c+'" stroke-width="'+r2(segW)+'">';
       for(var i=0;i<4;i++){
         var a0=(18+i*90)*Math.PI/180, a1=(72+i*90)*Math.PI/180;
