@@ -583,20 +583,43 @@ var ELEMENT_TYPES = {
   },
   tower: {
     label:"塔（タワー）", category:"ギミック",
-    defaults:{color:"#ffb020", r:2.5, count:2},
+    defaults:{color:"#e08a3c", r:2.5, count:2},
     props:[ P("r","半径(m)","range",{min:1,max:8,step:0.5}),
-            P("count","必要人数","select",{options:[1,2,3,4].map(function(n){return{value:n,label:n+"人用"};})}), P_COLOR ],
-    radius:function(el){return el.r+0.5;},
+            P("count","必要人数","select",{options:[0,1,2,3,4].map(function(n){
+              return{value:n,label:n===0?"表示なし":n+"人用"};})}), P_COLOR ],
+    radius:function(el){return Math.max(el.r+0.5, el.r*1.05);},
     draw:function(el,opts){
-      /* 塔: 地面の円から柱が立つ。必要人数は右上のバッジで示す（画像自体は人数で変えない） */
-      var count=clamp(Math.round(Number(el.count)||1),1,4);
-      var s=groundCircle(el.r, el.color, 0.12);
-      var pw=Math.min(0.8,el.r*0.4), ph=Math.max(2.2,el.r*1.4);
-      s+='<path d="M'+r2(-pw)+' 0 L'+r2(-pw*0.6)+' '+r2(-ph)+' L'+r2(pw*0.6)+' '+r2(-ph)+' L'+pw+' 0 Z"'+
-           ' fill="'+el.color+'" fill-opacity="0.32" stroke="'+shade(el.color,10)+'" stroke-opacity="0.8" stroke-width="0.08" stroke-linejoin="round"/>'+
-         '<ellipse cx="0" cy="'+r2(-ph)+'" rx="'+r2(pw*0.6)+'" ry="'+r2(pw*0.24)+'" fill="'+shade(el.color,36)+'" fill-opacity="0.85"/>'+
-         '<ellipse cx="0" cy="0" rx="'+pw+'" ry="'+r2(pw*0.36)+'" fill="'+el.color+'" fill-opacity="0.45"/>';
-      if(!opts || !opts.icon){
+      /* 塔: 楕円の二重リングから白〜淡金色の光柱が正確に垂直に立つ。
+         必要人数は右上のバッジで示す（0=表示なし、画像自体は人数で変えない） */
+      var cNum=Math.round(Number(el.count));
+      var count=isFinite(cNum)?clamp(cNum,0,4):2;
+      var r=el.r, ry=r*0.31;
+      var gid="tw"+String(el.id||(++gradSeq)).replace(/[^a-zA-Z0-9_-]/g,"");
+      var s='<defs>'+
+        '<linearGradient id="'+gid+'h" x1="0" y1="0" x2="1" y2="0">'+
+        '<stop offset="0" stop-color="#e8e2d4"/><stop offset="0.35" stop-color="#ffffff"/>'+
+        '<stop offset="0.7" stop-color="#f3ead8"/><stop offset="1" stop-color="#d9cdb2"/></linearGradient>'+
+        '<linearGradient id="'+gid+'v" x1="0" y1="0" x2="0" y2="1">'+
+        '<stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>'+
+        '<stop offset="0.75" stop-color="#fdf6e3" stop-opacity="0.95"/>'+
+        '<stop offset="1" stop-color="#ffdf9e"/></linearGradient>'+
+        '<radialGradient id="'+gid+'g" cx="0.5" cy="0.5" r="0.5">'+
+        '<stop offset="0" stop-color="#ffe9bb" stop-opacity="0.55"/>'+
+        '<stop offset="0.5" stop-color="#ffcf87" stop-opacity="0.18"/>'+
+        '<stop offset="1" stop-color="#ffcf87" stop-opacity="0"/></radialGradient></defs>';
+      /* 地面リング: 外側オレンジ縁取り＋半透明の内側、内側に薄い楕円線 */
+      s+='<ellipse cx="0" cy="0" rx="'+r2(r)+'" ry="'+r2(ry)+'" fill="#3a2c1e" fill-opacity="0.55"/>'+
+         '<ellipse cx="0" cy="0" rx="'+r2(r)+'" ry="'+r2(ry)+'" fill="none" stroke="'+el.color+
+         '" stroke-width="'+r2(clamp(r*0.045,0.07,0.22))+'"/>'+
+         '<ellipse cx="0" cy="0" rx="'+r2(r*0.85)+'" ry="'+r2(ry*0.81)+'" fill="none" stroke="'+el.color+
+         '" stroke-opacity="0.55" stroke-width="'+r2(clamp(r*0.023,0.04,0.11))+'"/>'+
+         '<ellipse cx="0" cy="0" rx="'+r2(r*0.52)+'" ry="'+r2(ry*0.53)+'" fill="url(#'+gid+'g)"/>';
+      /* 光柱: 中心から正確に垂直、根元が少し明るい */
+      var pw=Math.max(0.3,r*0.2), ph=r*1.35;
+      s+='<rect x="'+r2(-pw/2)+'" y="'+r2(-ph)+'" width="'+r2(pw)+'" height="'+r2(ph)+'" fill="url(#'+gid+'v)"/>'+
+         '<rect x="'+r2(-pw/2)+'" y="'+r2(-ph)+'" width="'+r2(pw)+'" height="'+r2(ph)+'" fill="url(#'+gid+'h)" fill-opacity="0.55"/>'+
+         '<rect x="'+r2(-pw/2)+'" y="'+r2(-ph)+'" width="'+r2(pw)+'" height="'+r2(Math.max(0.05,r*0.03))+'" fill="#ffffff"/>';
+      if(count>0 && (!opts || !opts.icon)){
         var br=clamp(el.r*0.28,0.45,0.8), bx=el.r*0.82, by=-el.r*0.82;
         s+='<g class="tower-count"><circle cx="'+r2(bx)+'" cy="'+r2(by)+'" r="'+r2(br)+
            '" fill="rgba(16,18,24,.92)" stroke="'+shade(el.color,18)+'" stroke-width="0.08"/>'+
@@ -837,7 +860,7 @@ function normalizeDeck(raw){
       el.x = r2(Number(el.x)||0); el.y = r2(Number(el.y)||0);
       el.rotation = Number(el.rotation)||0;
       el.scale = clamp(Number(el.scale)||1, 0.1, 5);
-      if(el.type==="tower") el.count = clamp(Math.round(Number(el.count)||1), 1, 4);
+      if(el.type==="tower"){ var tc=Math.round(Number(el.count)); el.count = isFinite(tc)?clamp(tc,0,4):2; }
       if(el.type==="marker_attack") el.num = clamp(Math.round(Number(el.num)||1), 1, 5);
       if(el.type==="marker_bind") el.num = clamp(Math.round(Number(el.num)||1), 1, 3);
       if(el.type==="marker_ignore") el.num = clamp(Math.round(Number(el.num)||1), 1, 2);
@@ -1558,7 +1581,7 @@ function init(){
       'aoe_circle{r} aoe_fan{r,angle} aoe_line{length,width}\n'+
       'aoe_donut{rOuter,rInner} aoe_cross{length,width}\n'+
       'aoe_half{width,depth} aoe_ring{r}  ※AOE共通: color,opacity\n'+
-      'stack{r} flare{r} tower{r,count} gaze{r}\n'+
+      'stack{r} flare{r} tower{r,count:0-4(0=人数表示なし)} gaze{r}\n'+
       'knockback{length} move_arrow{length,width}\n'+
       'tether{dx,dy,style:line|chain|arrow|dash,color,width}\n'+
       'waymark{mark} marker_attack{num:1-5} marker_bind{num:1-3}\n'+
