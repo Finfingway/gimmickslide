@@ -1095,7 +1095,8 @@ function normalizeDeck(raw){
             waymarks: !raw.arena || raw.arena.waymarks!==false,
             compass: !raw.arena || raw.arena.compass!==false,
             background: raw.arena && ARENA_BACKGROUNDS.indexOf(raw.arena.background)>0
-              ? raw.arena.background : "" },
+              ? raw.arena.background : "",
+            waymarkPos: sanitizeWaymarkPos(raw.arena && raw.arena.waymarkPos) },
     customElements: Array.isArray(raw.customElements) ? raw.customElements.map(function(c){
       if(c && c.type==="marker_num") c=Object.assign({},c,{type:"marker_attack"});
       if(c && c.type==="spread" && c.props && isFlareColor(c.props.color))
@@ -1288,6 +1289,23 @@ var WAYMARKS = [
   {mark:"1", color:"#c25e58", ang:-45}, {mark:"2", color:"#c9a94e", ang:45},
   {mark:"3", color:"#5b84b8", ang:135}, {mark:"4", color:"#9278b8", ang:-135}
 ];
+function sanitizeWaymarkPos(raw){
+  var out = {};
+  if(raw && typeof raw==="object"){
+    WAYMARKS.forEach(function(w){
+      var v = raw[w.mark];
+      if(Array.isArray(v) && isFinite(Number(v[0])) && isFinite(Number(v[1])))
+        out[w.mark] = [r2(clamp(Number(v[0]),-30,30)), r2(clamp(Number(v[1]),-30,30))];
+    });
+  }
+  return out;
+}
+function waymarkXY(w, R){
+  var pos = deck.arena.waymarkPos && deck.arena.waymarkPos[w.mark];
+  if(pos) return pos;
+  var a = w.ang*Math.PI/180, rr = R-2.2;
+  return [Math.cos(a)*rr, Math.sin(a)*rr];
+}
 function arenaSVG(bgHref){
   var R = deck.arena.radius, s = "";
   var shape = deck.arena.shape==="square"
@@ -1314,9 +1332,10 @@ function arenaSVG(bgHref){
   s += '<g clip-path="url(#'+clipId+')">'+bgImg+(bg ? "" : g)+'</g>';
   if(deck.arena.waymarks){
     WAYMARKS.forEach(function(w){
-      var a = w.ang*Math.PI/180, rr = R-2.2;
-      var x = Math.cos(a)*rr, y = Math.sin(a)*rr;
-      s += '<g transform="translate('+r2(x)+' '+r2(y)+')" opacity="0.88">'+drawWaymark(w.mark,w.color)+'</g>';
+      var xy = waymarkXY(w, R);
+      s += '<g data-waymark="'+w.mark+'" transform="translate('+r2(xy[0])+' '+r2(xy[1])+
+        ')" opacity="0.88" style="cursor:grab">'+
+        '<circle r="1.35" fill="transparent"/>'+drawWaymark(w.mark,w.color)+'</g>';
     });
   }
   if(deck.arena.compass){
@@ -1777,9 +1796,17 @@ function renderProps(){
       propRowHTML(P("waymarks","マーカー表示","check"), a.waymarks)+
       propRowHTML(P("compass","方角表示","check"), a.compass)+
       '</div>'+
+      '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグで位置を編集できます。</p>'+
+      (a.waymarkPos && Object.keys(a.waymarkPos).length
+        ? '<button class="btn" id="btnWaymarkReset">マーカー位置をリセット</button>' : "")+
       '<div class="panel-h">要素の編集</div>'+
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
+    var resetBtn = $("#btnWaymarkReset");
+    if(resetBtn) resetBtn.addEventListener("click", function(){
+      pushUndo(); deck.arena.waymarkPos = {};
+      renderStage(); renderSteps(); renderProps(); autosave();
+    });
     bindPropInputs(box, function(){ return deck.arena; }, function(key, v){
       if(key==="field"){
         delete deck.arena.field;
@@ -1918,6 +1945,17 @@ function stagePointerDown(ev){
   }
   var handleEl = ev.target.closest ? ev.target.closest("[data-handle]") : null;
   var elNode = ev.target.closest ? ev.target.closest("[data-id]") : null;
+  var wmNode = ev.target.closest ? ev.target.closest("[data-waymark]") : null;
+  if(wmNode && !elNode){
+    var mark = wmNode.dataset.waymark;
+    var wdef = WAYMARKS.filter(function(w){ return w.mark===mark; })[0];
+    if(!wdef) return;
+    var xy = waymarkXY(wdef, deck.arena.radius);
+    pushUndo();
+    drag = {mode:"waymark", mark:mark, dx:p.x-xy[0], dy:p.y-xy[1], moved:false};
+    ev.preventDefault();
+    return;
+  }
   if(handleEl && selId){
     var el = findEl(selId); if(!el || el.type==="pen") return;
     if(handleEl.dataset.handle==="delete"){ deleteSelected(); ev.preventDefault(); return; }
@@ -1944,8 +1982,17 @@ function stagePointerDown(ev){
 }
 function stagePointerMove(ev){
   if(!drag) return;
-  var el = findEl(drag.id); if(!el){ drag=null; return; }
   var p = clientToStage(ev.clientX, ev.clientY);
+  if(drag.mode==="waymark"){
+    if(!deck.arena.waymarkPos) deck.arena.waymarkPos = {};
+    deck.arena.waymarkPos[drag.mark] = [
+      r2(clamp(snapVal(p.x-drag.dx),-30,30)),
+      r2(clamp(snapVal(p.y-drag.dy),-30,30))];
+    drag.moved = true;
+    renderStage();
+    return;
+  }
+  var el = findEl(drag.id); if(!el){ drag=null; return; }
   if(drag.mode==="pen"){
     /* 点列が増えすぎないよう、0.25m以上動いたときだけ点を追加する（スナップは効かせない） */
     if(Math.hypot(p.x-drag.lastX,p.y-drag.lastY)>=0.25 && el.points.length<2000){
@@ -1980,7 +2027,7 @@ function stagePointerMove(ev){
 }
 function stagePointerUp(){
   if(!drag) return;
-  var wasMove = drag.mode==="move" && !drag.moved;
+  var wasMove = (drag.mode==="move" || drag.mode==="waymark") && !drag.moved;
   drag = null;
   if(wasMove){ undoStack.pop(); syncUndoBtns(); }  /* クリックだけなら履歴に残さない */
   renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
