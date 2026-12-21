@@ -1105,6 +1105,7 @@ function normalizeDeck(raw){
       return c;
     }).filter(function(c){
       return c && ELEMENT_TYPES[c.type] && typeof c.name==="string"; }) : [],
+    layerOrder: sanitizeLayerOrder(raw.layerOrder),
     steps: []
   };
   var steps = Array.isArray(raw.steps) && raw.steps.length ? raw.steps : [{title:"ステップ1",note:"",elements:[]}];
@@ -1299,7 +1300,17 @@ function waymarkXY(w, R){
   var a = w.ang*Math.PI/180, rr = R-2.2;
   return [Math.cos(a)*rr, Math.sin(a)*rr];
 }
-function arenaSVG(bgHref){
+function waymarksSVG(){
+  var R = deck.arena.radius, s = "";
+  WAYMARKS.forEach(function(w){
+    var xy = waymarkXY(w, R);
+    s += '<g data-waymark="'+w.mark+'" transform="translate('+r2(xy[0])+' '+r2(xy[1])+
+      ')" opacity="0.88" style="cursor:grab">'+
+      '<circle r="1.35" fill="transparent"/>'+drawWaymark(w.mark,w.color)+'</g>';
+  });
+  return s;
+}
+function arenaSVG(bgHref, withWaymarks){
   var R = deck.arena.radius, s = "";
   var shape = deck.arena.shape==="square"
     ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"'
@@ -1340,14 +1351,7 @@ function arenaSVG(bgHref){
     }
     s += ticks;
   }
-  if(deck.arena.waymarks){
-    WAYMARKS.forEach(function(w){
-      var xy = waymarkXY(w, R);
-      s += '<g data-waymark="'+w.mark+'" transform="translate('+r2(xy[0])+' '+r2(xy[1])+
-        ')" opacity="0.88" style="cursor:grab">'+
-        '<circle r="1.35" fill="transparent"/>'+drawWaymark(w.mark,w.color)+'</g>';
-    });
-  }
+  if(deck.arena.waymarks && withWaymarks!==false) s += waymarksSVG();
   if(deck.arena.compass){
     var dirs = [["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
     dirs.forEach(function(d){
@@ -1422,17 +1426,42 @@ function selectionSVG(){
        handleHit("delete",-rad*0.72,-rad*0.72);
   return s+"</g>";
 }
-/* レイヤー優先度: ユニット > マーカー > ギミック > AOE（高い方が前面）。
-   同じカテゴリ内では追加順を保つ。ペン書きは最前面 */
-var LAYER_RANK = {"AOE":0, "ギミック":1, "マーカー":2, "ユニット":3, "ツール":4};
+/* レイヤー優先度（前面→背面の順）。デッキごとにUIから入れ替え可能。
+   同じカテゴリ内では追加順を保つ */
+var DEFAULT_LAYER_ORDER = ["ユニット","マーカー","ギミック","ペン","AOE","フィールドマーカー"];
+function sanitizeLayerOrder(raw){
+  var out = [];
+  if(Array.isArray(raw)) raw.forEach(function(c){
+    if(DEFAULT_LAYER_ORDER.indexOf(c)>=0 && out.indexOf(c)<0) out.push(c);
+  });
+  DEFAULT_LAYER_ORDER.forEach(function(c){ if(out.indexOf(c)<0) out.push(c); });
+  return out;
+}
+function layerRank(cat){
+  var order = (deck && deck.layerOrder) || DEFAULT_LAYER_ORDER;
+  var i = order.indexOf(cat);
+  return i<0 ? 0 : order.length-1-i;   /* 前面ほど大きい */
+}
+function elementLayer(el){
+  if(el.type==="pen") return "ペン";
+  return (ELEMENT_TYPES[el.type]||{}).category || "ギミック";
+}
 function sortedElements(elements){
   return elements.map(function(el,i){ return {el:el, i:i}; })
     .sort(function(a,b){
-      var ra=LAYER_RANK[(ELEMENT_TYPES[a.el.type]||{}).category]||0;
-      var rb=LAYER_RANK[(ELEMENT_TYPES[b.el.type]||{}).category]||0;
-      return ra-rb || a.i-b.i;
+      return layerRank(elementLayer(a.el))-layerRank(elementLayer(b.el)) || a.i-b.i;
     })
     .map(function(x){ return x.el; });
+}
+/* 要素＋フィールドマーカーをレイヤー優先度順（背面→前面）に描く */
+function layeredSVG(step, interactive){
+  var items = step.elements.map(function(el,i){
+    return {rank:layerRank(elementLayer(el)), i:i, svg:elementSVG(el, interactive)};
+  });
+  if(deck.arena.waymarks)
+    items.push({rank:layerRank("フィールドマーカー"), i:-1, svg:waymarksSVG()});
+  items.sort(function(a,b){ return a.rank-b.rank || a.i-b.i; });
+  return items.map(function(x){ return x.svg; }).join("");
 }
 function renderStage(){
   var step = curStep();
@@ -1440,9 +1469,8 @@ function renderStage(){
   var vb = R + 5;
   var stage = $("#stage");
   stage.setAttribute("viewBox", (-vb)+" "+(-vb)+" "+(vb*2)+" "+(vb*2));
-  var s = arenaSVG();
-  var els = sortedElements(step.elements);
-  els.forEach(function(el){ s += elementSVG(el, !playing && !penMode); });
+  var s = arenaSVG(null, false);
+  s += layeredSVG(step, !playing && !penMode);
   s += selectionSVG();
   stage.innerHTML = s;
   $("#stepTitle").value = step.title;
@@ -1809,9 +1837,27 @@ function renderProps(){
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグで位置を編集できます。</p>'+
       (a.waymarkPos && Object.keys(a.waymarkPos).length
         ? '<button class="btn" id="btnWaymarkReset">マーカー位置をリセット</button>' : "")+
+      '<div class="panel-h">レイヤー優先度（上ほど前面）</div>'+
+      (deck.layerOrder||DEFAULT_LAYER_ORDER).map(function(cat,i,arr){
+        return '<div style="display:flex;align-items:center;gap:6px;padding:2px 0">'+
+          '<span style="flex:1">'+esc(cat)+'</span>'+
+          '<button class="btn" data-layer-move="'+i+':-1"'+(i===0?" disabled":"")+' title="前面へ">▲</button>'+
+          '<button class="btn" data-layer-move="'+i+':1"'+(i===arr.length-1?" disabled":"")+' title="背面へ">▼</button></div>';
+      }).join("")+
       '<div class="panel-h">要素の編集</div>'+
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
+    box.querySelectorAll("[data-layer-move]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var parts = btn.dataset.layerMove.split(":");
+        var i = Number(parts[0]), j = i + Number(parts[1]);
+        var order = deck.layerOrder || (deck.layerOrder = DEFAULT_LAYER_ORDER.slice());
+        if(j<0 || j>=order.length) return;
+        pushUndo();
+        var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+        renderStage(); renderSteps(); renderProps(); autosave();
+      });
+    });
     var resetBtn = $("#btnWaymarkReset");
     if(resetBtn) resetBtn.addEventListener("click", function(){
       pushUndo(); deck.arena.waymarkPos = {};
@@ -2133,8 +2179,8 @@ function stepImageSVG(step, idx, bgHref){
   s += '<text x="48" y="96" font-size="44" font-weight="700" fill="#e8eaf2">'+esc(title)+'</text>';
   s += '<svg x="40" y="'+headerH+'" width="'+arenaSize+'" height="'+arenaSize+
     '" viewBox="'+(-vb)+' '+(-vb)+' '+(vb*2)+' '+(vb*2)+'">';
-  s += arenaSVG(bgHref);
-  sortedElements(step.elements).forEach(function(el){ s += elementSVG(el,false); });
+  s += arenaSVG(bgHref, false);
+  s += layeredSVG(step, false);
   s += '</svg>';
   noteLines.forEach(function(line,i){
     s += '<text x="48" y="'+(headerH+arenaSize+48+i*42)+
