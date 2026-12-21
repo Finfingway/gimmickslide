@@ -462,25 +462,19 @@ function drawIgnoreMarker(num){
   return markerImage(IGNORE_MARKER_IMG,-1.174,-1.171,2.339,2.332,num,-0.92,-0.92,"#ff2d55");
 }
 function drawShapeMarker(shape){
-  /* プレステマーカーは識別性優先で形ごとに色分け（○赤・×青・△緑・□黄） */
-  var colors={"○":"#ff453a","×":"#0a84ff","△":"#30d158","□":"#ffd60a"};
+  /* プレステマーカーはシンプル版: 暗い円盤＋太い一重線の形だけ。
+     形ごとに色分け（○赤・×青・△緑・□黄）し、小さい表示でも判別できるようにする */
+  var colors={"○":"#ff453a","×":"#2f9bff","△":"#2fd35f","□":"#ffd60a"};
   var c=colors[shape]||colors["○"];
-  var main='stroke="'+c+'" stroke-linecap="round" stroke-linejoin="round"';
-  if(shape==="□"){
-    return '<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.28" fill="rgba(24,22,16,.4)" '+main+' stroke-width="0.17"/>'+
-      '<rect x="-0.58" y="-0.58" width="1.16" height="1.16" rx="0.15" fill="none" '+main+' stroke-width="0.1"/>';
-  }
-  if(shape==="×"){
-    var d="M-0.8 -0.8 L0.8 0.8 M0.8 -0.8 L-0.8 0.8";
-    return '<path d="'+d+'" fill="none" '+main+' stroke-width="0.26"/>';
-  }
-  if(shape==="△"){
-    var t="M0 -1.04 L0.97 0.74 L-0.97 0.74 Z", t2="M0 -0.52 L0.5 0.42 L-0.5 0.42 Z";
-    return '<path d="'+t+'" fill="rgba(16,28,20,.4)" '+main+' stroke-width="0.17"/>'+
-      '<path d="'+t2+'" fill="none" '+main+' stroke-width="0.1"/>';
-  }
-  return '<circle r="0.96" fill="rgba(36,18,18,.4)" '+main+' stroke-width="0.17"/>'+
-    '<circle r="0.63" fill="none" '+main+' stroke-width="0.1"/>';
+  var disc='<circle r="1.02" fill="rgba(18,20,27,.92)" stroke="rgba(255,255,255,.25)" stroke-width="0.06"/>';
+  var main='fill="none" stroke="'+c+'" stroke-linecap="round" stroke-linejoin="round"';
+  if(shape==="□")
+    return disc+'<rect x="-0.52" y="-0.52" width="1.04" height="1.04" rx="0.15" '+main+' stroke-width="0.24"/>';
+  if(shape==="×")
+    return disc+'<path d="M-0.48 -0.48 L0.48 0.48 M0.48 -0.48 L-0.48 0.48" '+main+' stroke-width="0.3"/>';
+  if(shape==="△")
+    return disc+'<path d="M0 -0.64 L0.58 0.42 L-0.58 0.42 Z" '+main+' stroke-width="0.24"/>';
+  return disc+'<circle r="0.58" '+main+' stroke-width="0.27"/>';
 }
 
 /* ================================================================
@@ -1544,7 +1538,7 @@ function iconBounds(type, el){
     case "marker_attack": return [-1.23,-1.07,1.23,1.62];
     case "marker_bind": return [-1.12,-1.48,1.25,1.48];
     case "marker_ignore": return [-1.30,-1.30,1.17,1.16];
-    case "marker_shape": return [-1.05,-1.12,1.05,1.0];
+    case "marker_shape": return [-1.08,-1.08,1.08,1.08];
     case "text": {
       var tw=Math.max(1.2,(el.label||"").length*el.size*0.5);
       return [-tw,-el.size*0.6,tw,el.size*0.6];
