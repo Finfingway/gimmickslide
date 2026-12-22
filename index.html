@@ -1908,7 +1908,7 @@ function renderProps(){
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
       propRowHTML(P("compassMode","方角表示","select",{options:[
-        {value:"",label:"なし"},{value:"en",label:"NWES"},{value:"jp",label:"北西東南"}]}), a.compassMode||"")+
+        {value:"",label:"なし"},{value:"en",label:"NESW"},{value:"jp",label:"東西南北"}]}), a.compassMode||"")+
       '</div>'+
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグで位置を編集できます。</p>'+
       (a.waymarkPos && Object.keys(a.waymarkPos).length
