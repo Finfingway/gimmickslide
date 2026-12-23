@@ -1928,9 +1928,8 @@ function renderProps(){
       propRowHTML(P("compassMode","方角表示","select",{options:[
         {value:"",label:"なし"},{value:"en",label:"NESW"},{value:"jp",label:"東西南北"}]}), a.compassMode||"")+
       '<div class="prop-row"><label>表示回転</label>'+
-      '<button class="btn" data-view-rot="-45" title="左へ45度">⟲ 45°</button>'+
-      '<span style="flex:0 0 44px;text-align:center">'+viewRot+'°</span>'+
-      '<button class="btn" data-view-rot="45" title="右へ45度">45° ⟳</button></div>'+
+      '<button class="btn" data-view-rot="-45" title="左へ45度" style="flex:1">⟲ 45°</button>'+
+      '<button class="btn" data-view-rot="45" title="右へ45度" style="flex:1">45° ⟳</button></div>'+
       '</div>'+
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグまたは座標入力で位置を編集できます。</p>'+
       '<div class="panel-h">マーカー座標</div>'+
