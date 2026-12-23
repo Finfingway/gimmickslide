@@ -991,7 +991,7 @@ var ELEMENT_TYPES = {
             P("width","太さ","range",{min:0.1,max:0.8,step:0.04}),
             P("color","色","select",{options:[
               {value:"#22c55e",label:"緑"},{value:"#2f9bff",label:"青"},
-              {value:"#ff8c1a",label:"オレンジ"},{value:"#e03131",label:"赤"}]}) ],
+              {value:"#ff8c1a",label:"オレンジ"},{value:"#e03131",label:"赤"},{value:"#a855f7",label:"紫"}]}) ],
     radius:function(el){return Math.hypot(el.dx,el.dy)/2+0.6;},
     draw:function(el){
       var x=el.dx, y=el.dy;
@@ -1292,7 +1292,7 @@ function sanitizePenPoints(points){
 /* テザー／鎖は線に統一。旧データの style:"chain" は線として扱い、
    色はプリセット（緑・青・オレンジ・赤）のうち一番近いものへ寄せる。
    回転・拡縮は二点形式へ畳み込む */
-var TETHER_COLORS=["#22c55e","#2f9bff","#ff8c1a","#e03131"];
+var TETHER_COLORS=["#22c55e","#2f9bff","#ff8c1a","#e03131","#a855f7"];
 function nearestTetherColor(c){
   var m=/^#([0-9a-f]{6})$/i.exec(String(c||""));
   if(!m) return "#ff8c1a";
