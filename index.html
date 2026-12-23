@@ -162,7 +162,7 @@ body.playing #playBar{display:flex}
 body.playing #stage{cursor:default}
 body.playing #stepTitle,body.playing #stepNote{pointer-events:none}
 body.playing .edit-only{display:none !important}
-body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer #btnExport,body.viewer #btnImage,body.viewer #btnStandalone,body.viewer #saveState{display:none !important}
+body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer #btnExport,body.viewer #btnImage,body.viewer #saveState{display:none !important}
 
 /* ---------- modal / toast ---------- */
 #modalBack{
@@ -271,7 +271,6 @@ body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer
     <button class="btn" id="btnImport">インポート</button>
     <button class="btn" id="btnExport">エクスポート</button>
     <button class="btn" id="btnImage">画像書き出し</button>
-    <button class="btn" id="btnStandalone">HTML書き出し</button>
     <button class="btn" id="btnHelp">使い方</button>
   </div>
   <button class="btn primary" id="btnPlay">▶ 再生</button>
@@ -2605,33 +2604,6 @@ function importFile(file){
   reader.readAsText(file);
 }
 
-/* 単一HTML書き出し: 現在のページ＋デッキ＋背景画像を1ファイルにまとめる */
-function exportStandalone(){
-  var bg = deck.arena.background;
-  var bgP = (bg && !EMBEDDED_BG[bg])
-    ? fetch("arena/"+bg+".webp").then(function(r){ return r.blob(); }).then(function(b){
-        return new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=function(){res("");}; fr.readAsDataURL(b); });
-      }).catch(function(){ return ""; })
-    : Promise.resolve(EMBEDDED_BG[bg]||"");
-  var srcP = fetch(location.href).then(function(r){ return r.text(); })
-    .catch(function(){ return "<!DOCTYPE html>\n"+document.documentElement.outerHTML; });
-  Promise.all([bgP, srcP]).then(function(vals){
-    var bgMap = {}; if(bg && vals[0]) bgMap[bg] = vals[0];
-    var inject = "<scr"+"ipt>window.__GS_DECK__="+
-      JSON.stringify(deck).replace(/<\//g,"<\\/")+
-      ";window.__GS_BG__="+JSON.stringify(bgMap)+";</scr"+"ipt>";
-    var html = vals[1].replace(/<script>window\.__GS_DECK__=[\s\S]*?<\/script>/, "");
-    var bodyEnd = html.lastIndexOf("</bo"+"dy>");
-    if(bodyEnd>=0) html = html.slice(0,bodyEnd)+inject+"\n"+html.slice(bodyEnd);
-    var name = (deck.title||"gimmick-deck").replace(/[\\/:*?"<>|]/g,"_") + ".html";
-    var blob = new Blob([html], {type:"text/html"});
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-    toast("「"+name+"」をダウンロードしました");
-  });
-}
 
 /* ================================================================
    画像書き出し（ステップをPNG化。外部ライブラリなし）
@@ -2827,7 +2799,6 @@ function init(){
     });
   });
   $("#btnExport").addEventListener("click", downloadDeck);
-  $("#btnStandalone").addEventListener("click", exportStandalone);
   $("#btnImage").addEventListener("click", openImageExport);
   $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
   $("#fileInput").addEventListener("change", function(){
