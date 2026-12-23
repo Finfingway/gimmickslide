@@ -743,12 +743,22 @@ var ELEMENT_TYPES = {
     }
   },
   twister: {
-    label:"ツイスター", category:"ギミック",
-    defaults:{r:1},
-    props:[ P("r","半径(m)","range",{min:0.5,max:4,step:0.25}) ],
-    radius:function(el){return el.r||1;},
+    label:"固有ギミック", category:"ギミック",
+    defaults:{r:1, kind:"hourglass"},
+    props:[ P("kind","種類","select",{options:[
+              {value:"hourglass",label:"砂時計"},{value:"twister",label:"ツイスター"}]}),
+            P("r","半径(m)","range",{min:0.5,max:4,step:0.25}) ],
+    radius:function(el){return (el.r||1)*(el.kind!=="hourglass"?1:2.6);},
     draw:function(el){
-      return '<circle r="'+r2(el.r||1)+'" fill="#006955"/>';
+      var r=el.r||1;
+      if(el.kind!=="hourglass") return '<circle r="'+r2(r)+'" fill="#006955"/>';
+      var s='<rect x="'+r2(-1.1*r)+'" y="'+r2(-2.6*r)+'" width="'+r2(2.2*r)+'" height="'+r2(5.2*r)+
+        '" rx="'+r2(1.1*r)+'" fill="none" stroke="#5a3cb4" stroke-width="'+r2(0.14*r)+'"/>';
+      s+='<line x1="0" y1="'+r2(-1.6*r)+'" x2="0" y2="'+r2(1.6*r)+'" stroke="#2ecc5a" stroke-width="'+r2(0.04*r)+'"/>';
+      [-1.6,0,1.6].forEach(function(cy){
+        s+='<circle cx="0" cy="'+r2(cy*r)+'" r="'+r2(0.62*r)+'" fill="#2ecc5a"/>';
+      });
+      return s;
     }
   },
   flare: {
@@ -1132,7 +1142,7 @@ var PALETTE = [
   {type:"aoe_ring", label:"距離減衰"},
   {type:"stack", label:"頭割り"},
   {type:"flare", label:"フレア"},
-  {type:"twister", label:"ツイスター"},
+  {type:"twister", label:"固有ギミック"},
   {type:"marker_blue", label:"青マーカー"},
   {type:"marker_target", label:"ターゲット"},
   {type:"tower", label:"塔"},
