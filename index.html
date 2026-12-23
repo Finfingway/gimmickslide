@@ -401,16 +401,21 @@ function drawWaymark(mark,color){
     '<circle r="0.94" fill="'+c+'" fill-opacity="0.16" stroke="none"/>'+
     centerText(mark,1.22,c);
 }
+/* 表示回転中でも文字・数字が逆にならないよう、中心で逆回転させる */
+function upright(svg, x, y){
+  if(!inStageRender || !viewRot) return svg;
+  return '<g transform="rotate('+(-viewRot)+' '+x+' '+y+')">'+svg+'</g>';
+}
 function centerText(txt,size,fill,dy){
-  return '<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
-    '" font-weight="700" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>';
+  return upright('<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
+    '" font-weight="700" fill="'+(fill||"#fff")+'" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="'+(size*0.16)+'">'+esc(txt)+'</text>', 0, dy||0);
 }
 
 
 /* FF14ターゲットマーカー風の描画ヘルパー（画像ではなくSVGで再現） */
 function markerNumText(num,x,y,size,fill){
-  return '<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
-    '" font-weight="700" fill="'+fill+'" style="paint-order:stroke" stroke="rgba(0,0,0,.65)" stroke-width="'+(size*0.22)+'">'+esc(String(num))+'</text>';
+  return upright('<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
+    '" font-weight="700" fill="'+fill+'" style="paint-order:stroke" stroke="rgba(0,0,0,.65)" stroke-width="'+(size*0.22)+'">'+esc(String(num))+'</text>', x, y);
 }
 /* アタックマーカーのフレーム画像（画像生成モデルで生成し、黒背景を透過化したWebP）。
    数字は含めず、描画時にテキストで重ねることで1〜5の変更に対応する */
@@ -421,10 +426,10 @@ function drawAttackMarker(num){
   return '<defs><filter id="atkGlow" x="-90%" y="-90%" width="280%" height="280%">'+
       '<feGaussianBlur stdDeviation="0.13"/></filter></defs>'+
     '<image x="-1.223" y="-1.065" width="2.459" height="2.681" href="'+ATTACK_MARKER_IMG+'"/>'+
-    '<g filter="url(#atkGlow)"><text '+txt+' fill="#ffb300" stroke="#ffb300" stroke-width="0.16">'+
+    upright('<g filter="url(#atkGlow)"><text '+txt+' fill="#ffb300" stroke="#ffb300" stroke-width="0.16">'+
       esc(String(num))+'</text></g>'+
     '<text '+txt+' fill="#ffffff" style="paint-order:stroke" '+
-    'stroke="rgba(255,176,0,.55)" stroke-width="0.07">'+esc(String(num))+'</text>';
+    'stroke="rgba(255,176,0,.55)" stroke-width="0.07">'+esc(String(num))+'</text>', 0, 0);
 }
 /* バインド／禁止マーカーのフレーム画像（生成モデルで生成し黒背景を透過化したWebP）。
    数字は含めず描画時にテキストで重ねる */
@@ -436,10 +441,10 @@ function markerImage(img,x,y,w,h,num,nx,ny,glow){
   return '<defs><filter id="markerGlow" x="-90%" y="-90%" width="280%" height="280%">'+
       '<feGaussianBlur stdDeviation="0.09"/></filter></defs>'+
     '<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" href="'+img+'"/>'+
-    '<g filter="url(#markerGlow)"><text '+txt+' fill="'+glow+'" stroke="'+glow+'" stroke-width="0.12">'+
+    upright('<g filter="url(#markerGlow)"><text '+txt+' fill="'+glow+'" stroke="'+glow+'" stroke-width="0.12">'+
       esc(String(num))+'</text></g>'+
     '<text '+txt+' fill="#ffffff" style="paint-order:stroke" '+
-    'stroke="'+glow+'" stroke-opacity="0.55" stroke-width="0.05">'+esc(String(num))+'</text>';
+    'stroke="'+glow+'" stroke-opacity="0.55" stroke-width="0.05">'+esc(String(num))+'</text>', nx, ny);
 }
 function drawBindMarker(num){
   /* 紫に光る鎖＋右上の数字 */
@@ -469,8 +474,8 @@ function drawDiceMarker(num){
      点の代わりに数字を入れて数えなくても分かるようにする */
   var c = num%2 ? "#2f6fed" : "#e03131";
   return '<circle r="1.02" fill="'+c+'" stroke="rgba(255,255,255,.85)" stroke-width="0.07"/>'+
-    '<text x="0" y="0.04" text-anchor="middle" dominant-baseline="central" font-size="1.25"'+
-    ' font-weight="700" fill="#ffffff">'+num+'</text>';
+    upright('<text x="0" y="0.04" text-anchor="middle" dominant-baseline="central" font-size="1.25"'+
+    ' font-weight="700" fill="#ffffff">'+num+'</text>', 0, 0.04);
 }
 
 /* ================================================================
@@ -1017,7 +1022,8 @@ var deck = null;          // {format,version,title,arena,customElements,steps}
 var stepIdx = 0;
 var selId = null;
 var snapOn = true;
-var viewRot = 0;   /* 表示だけの回転（0/90/180/270）。座標・保存データには影響しない */
+var viewRot = 0;
+var inStageRender = false;   /* 表示だけの回転（0/90/180/270）。座標・保存データには影響しない */
 var playing = false;
 var penMode = false;       // ペンツール使用中は要素ドラッグより描画を優先する
 /* タッチデバイスではハンドル・要素の当たり判定を広げる（見た目は変えない） */
@@ -1347,7 +1353,23 @@ function waymarksSVG(){
   });
   return s;
 }
-function arenaSVG(bgHref, withWaymarks){
+/* 外周の目盛り: 南を基準に45度ごとに北向き三角形、その間に8個（5度ごと） */
+function omegaTicksSVG(){
+  var R = deck.arena.radius, ticks = "";
+  for(var deg=0; deg<360; deg+=5){
+    var ta = (90+deg)*Math.PI/180, tc = Math.cos(ta), ts = Math.sin(ta);
+    if(deg%45===0){
+      var bx = tc*R, by = ts*R;
+      ticks += '<polygon points="'+r2(bx)+','+r2(by-0.65)+' '+r2(bx-0.55)+','+r2(by+0.65)+
+        ' '+r2(bx+0.55)+','+r2(by+0.65)+'" fill="#f0f0f5" opacity="0.92"/>';
+    }else{
+      ticks += '<line x1="'+r2(tc*R)+'" y1="'+r2(ts*R)+'" x2="'+r2(tc*(R-0.55))+
+        '" y2="'+r2(ts*(R-0.55))+'" stroke="#e6e6ee" stroke-width="0.09" opacity="0.8"/>';
+    }
+  }
+  return ticks;
+}
+function arenaSVG(bgHref, withWaymarks, withTicks){
   var R = deck.arena.radius, s = "";
   var shape = deck.arena.shape==="square"
     ? '<rect x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+'" rx="1.2"'
@@ -1371,30 +1393,14 @@ function arenaSVG(bgHref, withWaymarks){
     '" href="'+(bgHref || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
   /* 背景画像を使うときは補助グリッドを表示しない */
   s += '<g clip-path="url(#'+clipId+')">'+bgImg+(bg ? "" : g)+'</g>';
-  if(bg){
-    /* 外周の目盛り: 南を基準に45度ごとに三角形、その間に8個（5度ごと）の目盛り */
-    var ticks = "";
-    for(var deg=0; deg<360; deg+=5){
-      var ta = (90+deg)*Math.PI/180, tc = Math.cos(ta), ts = Math.sin(ta);
-      if(deg%45===0){
-        /* 三角形は回転させず常に北向きで、円周上の座標に中心を重ねる */
-        var bx = tc*R, by = ts*R;
-        ticks += '<polygon points="'+r2(bx)+','+r2(by-0.65)+' '+r2(bx-0.55)+','+r2(by+0.65)+
-          ' '+r2(bx+0.55)+','+r2(by+0.65)+'" fill="#f0f0f5" opacity="0.92"/>';
-      }else{
-        ticks += '<line x1="'+r2(tc*R)+'" y1="'+r2(ts*R)+'" x2="'+r2(tc*(R-0.55))+
-          '" y2="'+r2(ts*(R-0.55))+'" stroke="#e6e6ee" stroke-width="0.09" opacity="0.8"/>';
-      }
-    }
-    s += ticks;
-  }
+  if(bg && withTicks!==false) s += omegaTicksSVG();
   if(deck.arena.waymarkOpacity>0 && withWaymarks!==false) s += waymarksSVG();
   if(deck.arena.compassMode){
     var labels = deck.arena.compassMode==="jp" ? ["北","東","南","西"] : ["N","E","S","W"];
     var dirs = [[labels[0],0,-1],[labels[1],1,0],[labels[2],0,1],[labels[3],-1,0]];
     dirs.forEach(function(d,i){
-      s += '<text x="'+(d[1]*(R+2.6))+'" y="'+(d[2]*(R+2.6))+'" text-anchor="middle" dominant-baseline="central" '+
-        'font-size="2" font-weight="700" fill="'+(i===0?"#c9a45c":"#7d87a3")+'">'+d[0]+'</text>';
+      s += upright('<text x="'+(d[1]*(R+2.6))+'" y="'+(d[2]*(R+2.6))+'" text-anchor="middle" dominant-baseline="central" '+
+        'font-size="2" font-weight="700" fill="'+(i===0?"#c9a45c":"#7d87a3")+'">'+d[0]+'</text>', d[1]*(R+2.6), d[2]*(R+2.6));
     });
   }
   return s;
@@ -1416,7 +1422,10 @@ function elementSVG(el, interactive){
   /* ペン書きは選択・移動の対象外。下の要素も触れるようポインターを素通しさせる */
   var attrs = interactive && el.type!=="pen" ? 'data-id="'+el.id+'"' :
               interactive ? 'style="pointer-events:none"' : "";
-  return '<g class="el" '+attrs+' transform="'+t+'">'+hit+def.draw(el)+'</g>';
+  var body = def.draw(el);
+  /* 塔・頭割り・フレア・視線・プレステマーカーは表示回転でも向きを保つ */
+  if(["stack","flare","tower","gaze","marker_shape"].indexOf(el.type)>=0) body = upright(body, 0, 0);
+  return '<g class="el" '+attrs+' transform="'+t+'">'+hit+body+'</g>';
 }
 /* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
 function handleHit(name,cx,cy){
@@ -1507,10 +1516,14 @@ function renderStage(){
   var vb = R + 5;
   var stage = $("#stage");
   stage.setAttribute("viewBox", (-vb)+" "+(-vb)+" "+(vb*2)+" "+(vb*2));
-  var s = arenaSVG(null, false);
+  inStageRender = true;
+  var s = arenaSVG(null, false, false);
   s += layeredSVG(step, !playing && !penMode);
+  inStageRender = false;
   s += selectionSVG();
   if(viewRot) s = '<g transform="rotate('+viewRot+')">'+s+'</g>';
+  /* 外周の三角・目盛りは表示回転の影響を受けない */
+  if(deck.arena.background) s += omegaTicksSVG();
   stage.innerHTML = s;
   $("#stepTitle").value = step.title;
   $("#stepNote").value = step.note;
