@@ -941,7 +941,7 @@ var ELEMENT_TYPES = {
     draw:function(el){ return drawIgnoreMarker(clamp(Math.round(Number(el.num)||1),1,2)); }
   },
   marker_blue: {
-    label:"青マーカー", category:"マーカー",
+    label:"青マーカー", category:"ギミック",
     defaults:{},
     props:[],
     radius:function(){return 1.35;},
@@ -1051,6 +1051,7 @@ var PALETTE = [
   {type:"stack", label:"頭割り"},
   {type:"flare", label:"フレア"},
   {type:"twister", label:"ツイスター"},
+  {type:"marker_blue", label:"青マーカー"},
   {type:"tower", label:"塔"},
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
@@ -1060,7 +1061,6 @@ var PALETTE = [
   {type:"marker_bind", label:"バインド"},
   {type:"marker_ignore", label:"禁止"},
   {type:"marker_dice", label:"サイコロ"},
-  {type:"marker_blue", label:"青マーカー"},
   {type:"marker_shape", label:"○", preset:{shape:"○"}},
   {type:"marker_shape", label:"×", preset:{shape:"×"}},
   {type:"marker_shape", label:"△", preset:{shape:"△"}},
