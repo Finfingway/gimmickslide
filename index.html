@@ -391,10 +391,11 @@ function targetCircle(r,color,label,labelSize){
 function drawWaymark(mark,color){
   var c=color;
   if(/^[0-9]$/.test(mark)){
-    /* 数字フィールドマーカーは四角枠 */
-    return '<rect x="-1.15" y="-1.15" width="2.3" height="2.3" rx="0.18" fill="rgba(16,18,24,.62)" stroke="'+c+'" stroke-width="0.14"/>'+
+    /* 数字フィールドマーカーは四角枠。表示回転でも枠ごと向きを保つ */
+    return upright('<rect x="-1.15" y="-1.15" width="2.3" height="2.3" rx="0.18" fill="rgba(16,18,24,.62)" stroke="'+c+'" stroke-width="0.14"/>'+
       '<rect x="-0.94" y="-0.94" width="1.88" height="1.88" rx="0.12" fill="'+c+'" fill-opacity="0.16" stroke="none"/>'+
-      centerText(mark,1.45,c);
+      '<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="1.45" font-weight="700" fill="'+c+
+      '" style="paint-order:stroke" stroke="rgba(0,0,0,.55)" stroke-width="0.23">'+esc(mark)+'</text>', 0, 0);
   }
   return '<circle r="1.15" fill="rgba(16,18,24,.62)" stroke="'+c+'" stroke-width="0.14"/>'+
     '<circle r="0.94" fill="'+c+'" fill-opacity="0.16" stroke="none"/>'+
