@@ -341,7 +341,12 @@ var gradSeq=0;
 var ARENA_BG_META = {
   "top-p1":{shape:"circle",radius:20,ticks:true}, "top-p3":{shape:"circle",radius:20,ticks:true},
   "top-p4":{shape:"circle",radius:20,ticks:true}, "top-p5":{shape:"circle",radius:20,ticks:true},
-  "top-p6":{shape:"circle",radius:20,ticks:true}
+  "top-p6":{shape:"circle",radius:20,ticks:true},
+  "dsu-p1":{shape:"square",radius:22},
+  "dsu-p2a":{shape:"circle",radius:21,ticks:true},
+  "dsu-p3":{shape:"square",radius:22},
+  "dsu-p4":{shape:"circle",radius:21,ticks:true},
+  "dsu-p5":{shape:"circle",radius:21,ticks:true}
 };
 var ARENA_BACKGROUNDS = [""].concat(Object.keys(ARENA_BG_META));
 /* AOE予兆: フラットな半透明の面＋1本のくっきりした縁線だけ。
@@ -2015,7 +2020,11 @@ function renderProps(){
         {group:"絶オメガ",options:[
           {value:"top-p1",label:"P1"},{value:"top-p3",label:"P2・P3"},
           {value:"top-p4",label:"P4"},{value:"top-p5",label:"P5"},
-          {value:"top-p6",label:"P6"}]}]}), a.background || a.shape)+
+          {value:"top-p6",label:"P6"}]},
+        {group:"絶竜詩",options:[
+          {value:"dsu-p1",label:"P1 教皇庁"},{value:"dsu-p2a",label:"P2 トールダン"},
+          {value:"dsu-p3",label:"P3 ニーズ・邪眼・二天"},{value:"dsu-p4",label:"P4 偽典"},
+          {value:"dsu-p5",label:"P5 最終"}]}]}), a.background || a.shape)+
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
       propRowHTML(P("compassMode","方角表示","select",{options:[
