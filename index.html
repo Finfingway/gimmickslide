@@ -537,6 +537,14 @@ function drawDebuff(icon, stack, seconds){
   }
   return s;
 }
+function drawTargetMarker(color){
+  var c = color==="green"
+    ? {main:"#22c55e", light:"#4ade80", dark:"#15803d", edge:"#14532d"}
+    : {main:"#ff6e10", light:"#ff8c18", dark:"#d63010", edge:"#781e04"};
+  return '<polygon points="0,-1.3 0.7,0 0,1.3 -0.7,0" fill="'+c.main+'" stroke="'+c.edge+'" stroke-width="0.07" stroke-linejoin="round"/>'+
+    '<polygon points="0,-1.3 0.7,0 0,0" fill="'+c.light+'"/>'+
+    '<polygon points="0,1.3 -0.7,0 0,0" fill="'+c.dark+'"/>';
+}
 var ELEMENT_TYPES = {
 
   player: {
@@ -959,6 +967,13 @@ var ELEMENT_TYPES = {
     radius:function(){return 1.35;},
     draw:function(el){ return drawBlueMarker(); }
   },
+  marker_target: {
+    label:"ターゲット", category:"ギミック",
+    defaults:{color:"orange"},
+    props:[ P("color","色","select",{options:[{value:"orange",label:"オレンジ"},{value:"green",label:"緑"}]}) ],
+    radius:function(){return 1.35;},
+    draw:function(el){ return drawTargetMarker(el.color); }
+  },
   marker_shape: {
     label:"○×△□マーカー", category:"マーカー",
     defaults:{shape:"○"},
@@ -1065,6 +1080,7 @@ var PALETTE = [
   {type:"flare", label:"フレア"},
   {type:"twister", label:"ツイスター"},
   {type:"marker_blue", label:"青マーカー"},
+  {type:"marker_target", label:"ターゲット"},
   {type:"tower", label:"塔"},
   {type:"gaze", label:"視線"},
   {type:"knockback", label:"ノックバック"},
@@ -1534,7 +1550,7 @@ function elementSVG(el, interactive){
               interactive ? 'style="pointer-events:none"' : "";
   var body = def.draw(el);
   /* 塔・頭割り・フレア・視線・プレステ・アタック等のマーカーとカスタム画像は表示回転でも向きを保つ */
-  if(["stack","flare","tower","gaze","marker_shape","marker_attack","marker_bind","marker_ignore","marker_blue","debuff","image"].indexOf(el.type)>=0) body = upright(body, 0, 0);
+  if(["stack","flare","tower","gaze","marker_shape","marker_attack","marker_bind","marker_ignore","marker_blue","marker_target","debuff","image"].indexOf(el.type)>=0) body = upright(body, 0, 0);
   return '<g class="el" '+attrs+' transform="'+t+'">'+hit+body+'</g>';
 }
 /* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
