@@ -1329,9 +1329,11 @@ function sanitizeWaymarkPos(raw){
 function waymarkXY(w, R){
   var pos = deck.arena.waymarkPos && deck.arena.waymarkPos[w.mark];
   if(pos) return pos;
-  var a = w.ang*Math.PI/180, rr = R-2.2;
-  /* 初期位置は1mグリッド上に置く（配置スナップとずれないように） */
-  return [Math.round(Math.cos(a)*rr), Math.round(Math.sin(a)*rr)];
+  var a = w.ang*Math.PI/180;
+  /* 初期位置: アルファベットは中心から13.5m、数字は斜め9.5m（距離約13.4m） */
+  if(/^[0-9]$/.test(w.mark))
+    return [Math.sign(Math.cos(a))*9.5, Math.sign(Math.sin(a))*9.5];
+  return [r2(Math.cos(a)*13.5), r2(Math.sin(a)*13.5)];
 }
 function waymarksSVG(){
   var R = deck.arena.radius, s = "";
