@@ -757,12 +757,13 @@ var ELEMENT_TYPES = {
     label:"固有ギミック", category:"ギミック",
     defaults:{r:1, kind:"hourglass"},
     props:[ P("kind","種類","select",{options:[
-              {value:"hourglass",label:"砂時計"},{value:"twister",label:"ツイスター"},{value:"dragon",label:"竜の頭"}]}),
+              {value:"hourglass",label:"砂時計"},{value:"twister",label:"ツイスター"},{value:"dragon",label:"竜の頭"},{value:"whitefloor",label:"白床"}]}),
             P("r","半径(m)","range",{min:0.5,max:4,step:0.25}) ],
     radius:function(el){return (el.r||1)*(el.kind==="hourglass"?2.6:el.kind==="dragon"?1.7:1);},
     draw:function(el){
       var r=el.r||1;
       if(el.kind==="dragon") return '<polygon points="0,'+r2(-1.7*r)+' '+r2(1.0*r)+','+r2(1.7*r)+' '+r2(-1.0*r)+','+r2(1.7*r)+'" fill="#ffffff"/>';
+      if(el.kind==="whitefloor") return '<circle r="'+r2(r)+'" fill="#ffffff"/>';
       if(el.kind!=="hourglass") return '<circle r="'+r2(r)+'" fill="#006955"/>';
       var s='<rect x="'+r2(-1.1*r)+'" y="'+r2(-2.6*r)+'" width="'+r2(2.2*r)+'" height="'+r2(5.2*r)+
         '" rx="'+r2(1.1*r)+'" fill="none" stroke="#5a3cb4" stroke-width="'+r2(0.14*r)+'"/>';
