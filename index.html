@@ -241,7 +241,7 @@ body.playing .edit-only{display:none !important}
   </div>
   <div class="tb-sep edit-only"></div>
   <div class="tb-group edit-only">
-    <button class="btn on" id="btnSnap" title="1mグリッドと中心線に吸着">スナップ</button>
+    <button class="btn on" id="btnSnap" title="0.5mグリッドと中心線に吸着">スナップ</button>
     <button class="btn" id="btnNew">新規</button>
   </div>
   <div class="tb-sep edit-only"></div>
@@ -2085,8 +2085,8 @@ function clientToStage(cx, cy){
 }
 function snapVal(v){
   if(!snapOn) return r2(v);
-  if(Math.abs(v)<0.45) return 0;          /* 中心線スナップ */
-  return Math.round(v);                    /* 1mグリッド */
+  if(Math.abs(v)<0.25) return 0;          /* 中心線スナップ */
+  return Math.round(v*2)/2;                /* 0.5mグリッド */
 }
 var drag = null;
 function stagePointerDown(ev){
