@@ -242,6 +242,7 @@ body.playing .edit-only{display:none !important}
   <div class="tb-sep edit-only"></div>
   <div class="tb-group edit-only">
     <button class="btn on" id="btnSnap" title="0.5mグリッドと中心線に吸着">スナップ</button>
+    <button class="btn" id="btnViewRot" title="表示だけを90度回転（座標は変更なし）">⟳ 表示回転</button>
     <button class="btn" id="btnNew">新規</button>
   </div>
   <div class="tb-sep edit-only"></div>
@@ -1016,6 +1017,7 @@ var deck = null;          // {format,version,title,arena,customElements,steps}
 var stepIdx = 0;
 var selId = null;
 var snapOn = true;
+var viewRot = 0;   /* 表示だけの回転（0/90/180/270）。座標・保存データには影響しない */
 var playing = false;
 var penMode = false;       // ペンツール使用中は要素ドラッグより描画を優先する
 /* タッチデバイスではハンドル・要素の当たり判定を広げる（見た目は変えない） */
@@ -1508,6 +1510,7 @@ function renderStage(){
   var s = arenaSVG(null, false);
   s += layeredSVG(step, !playing && !penMode);
   s += selectionSVG();
+  if(viewRot) s = '<g transform="rotate('+viewRot+')">'+s+'</g>';
   stage.innerHTML = s;
   $("#stepTitle").value = step.title;
   $("#stepNote").value = step.note;
@@ -2081,6 +2084,11 @@ function clientToStage(cx, cy){
   var vb = deck.arena.radius + 5;
   var x = (cx-rect.left)/rect.width*(vb*2)-vb;
   var y = (cy-rect.top)/rect.height*(vb*2)-vb;
+  if(viewRot){
+    var a = -viewRot*Math.PI/180;
+    var rx = x*Math.cos(a)-y*Math.sin(a), ry = x*Math.sin(a)+y*Math.cos(a);
+    x = rx; y = ry;
+  }
   return {x:x, y:y, inside: cx>=rect.left && cx<=rect.right && cy>=rect.top && cy<=rect.bottom};
 }
 function snapVal(v){
@@ -2421,10 +2429,16 @@ function init(){
 
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
+  $("#btnViewRot").addEventListener("click", function(){
+    viewRot = (viewRot+90)%360;
+    this.textContent = "⟳ 表示回転"+(viewRot?" "+viewRot+"°":"");
+    this.classList.toggle("on", !!viewRot);
+    renderStage();
+  });
   $("#btnSnap").addEventListener("click", function(){
     snapOn = !snapOn;
     this.classList.toggle("on", snapOn);
-    toast(snapOn ? "スナップON（1mグリッド・中心線）" : "スナップOFF");
+    toast(snapOn ? "スナップON（0.5mグリッド・中心線）" : "スナップOFF");
   });
   $("#btnNew").addEventListener("click", function(){
     openModal('<h2>新規デッキ</h2><p>現在の編集内容を破棄して、新しいデッキを作りますか？'+
