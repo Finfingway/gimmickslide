@@ -162,6 +162,7 @@ body.playing #playBar{display:flex}
 body.playing #stage{cursor:default}
 body.playing #stepTitle,body.playing #stepNote{pointer-events:none}
 body.playing .edit-only{display:none !important}
+body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer #btnExport,body.viewer #btnImage,body.viewer #btnStandalone,body.viewer #saveState{display:none !important}
 
 /* ---------- modal / toast ---------- */
 #modalBack{
@@ -250,6 +251,7 @@ body.playing .edit-only{display:none !important}
     <button class="btn" id="btnImport">インポート</button>
     <button class="btn" id="btnExport">エクスポート</button>
     <button class="btn" id="btnImage">画像書き出し</button>
+    <button class="btn" id="btnStandalone">HTML書き出し</button>
     <button class="btn" id="btnHelp">使い方</button>
   </div>
   <button class="btn primary" id="btnPlay">▶ 再生</button>
@@ -286,6 +288,8 @@ body.playing .edit-only{display:none !important}
 
 <script>
 "use strict";
+var EMBEDDED_DECK = window.__GS_DECK__ || null;
+var EMBEDDED_BG = window.__GS_BG__ || {};
 /* ================================================================
    ギミックスライド
    - サーバー保存なし。デッキはJSONファイルの入出力で配布する。
@@ -1380,6 +1384,7 @@ function normalizeDeck(raw){
 /* ---------- 自動保存 ---------- */
 var saveTimer = null;
 function autosave(){
+  if(EMBEDDED_DECK) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(function(){
     try{
@@ -1574,7 +1579,7 @@ function arenaSVG(bgHref, withWaymarks, withTicks){
       : '<circle r="'+R+'"/>')+'</clipPath>';
   var bg = deck.arena.background;
   var bgImg = bg ? '<image x="'+(-R)+'" y="'+(-R)+'" width="'+(R*2)+'" height="'+(R*2)+
-    '" href="'+(bgHref || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
+    '" href="'+(bgHref || EMBEDDED_BG[bg] || ("arena/"+bg+".webp"))+'" opacity="0.62" preserveAspectRatio="none"/>' : "";
   /* 背景画像を使うときは補助グリッドを表示しない */
   s += '<g clip-path="url(#'+clipId+')">'+bgImg+(bg ? "" : g)+'</g>';
   if(bg && withTicks!==false && ARENA_BG_META[bg] && ARENA_BG_META[bg].ticks) s += omegaTicksSVG();
@@ -2494,6 +2499,33 @@ function importFile(file){
   reader.readAsText(file);
 }
 
+/* 単一HTML書き出し: 現在のページ＋デッキ＋背景画像を1ファイルにまとめる */
+function exportStandalone(){
+  var bg = deck.arena.background;
+  var bgP = (bg && !EMBEDDED_BG[bg])
+    ? fetch("arena/"+bg+".webp").then(function(r){ return r.blob(); }).then(function(b){
+        return new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=function(){res("");}; fr.readAsDataURL(b); });
+      }).catch(function(){ return ""; })
+    : Promise.resolve(EMBEDDED_BG[bg]||"");
+  var srcP = fetch(location.href).then(function(r){ return r.text(); })
+    .catch(function(){ return "<!DOCTYPE html>\n"+document.documentElement.outerHTML; });
+  Promise.all([bgP, srcP]).then(function(vals){
+    var bgMap = {}; if(bg && vals[0]) bgMap[bg] = vals[0];
+    var inject = "<scr"+"ipt>window.__GS_DECK__="+
+      JSON.stringify(deck).replace(/<\//g,"<\\/")+
+      ";window.__GS_BG__="+JSON.stringify(bgMap)+";</scr"+"ipt>";
+    var html = vals[1].replace(/<script>window\.__GS_DECK__=[\s\S]*?<\/script>/, "");
+    html = html.replace(/<\/body>/, inject+"\n</body>");
+    var name = (deck.title||"gimmick-deck").replace(/[\\/:*?"<>|]/g,"_") + ".html";
+    var blob = new Blob([html], {type:"text/html"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast("「"+name+"」をダウンロードしました");
+  });
+}
+
 /* ================================================================
    画像書き出し（ステップをPNG化。外部ライブラリなし）
    アリーナ＋要素＋タイトル／説明を1枚のSVGに組み、canvasでPNGにする。
@@ -2635,11 +2667,18 @@ function setPlaying(on){
 }
 
 function init(){
-  var saved = loadSaved();
-  if(saved){ deck = saved.deck; stepIdx = clamp(saved.stepIdx,0,deck.steps.length-1); }
-  else { deck = blankDeck(); stepIdx = 0; }
+  if(EMBEDDED_DECK){
+    try{ deck = normalizeDeck(clone(EMBEDDED_DECK)); }catch(e){ deck = blankDeck(); }
+    stepIdx = 0;
+    document.body.classList.add("viewer");
+  } else {
+    var saved = loadSaved();
+    if(saved){ deck = saved.deck; stepIdx = clamp(saved.stepIdx,0,deck.steps.length-1); }
+    else { deck = blankDeck(); stepIdx = 0; }
+    if(saved) $("#saveState").textContent = "前回の編集を復元しました";
+  }
   renderAll();
-  if(saved) $("#saveState").textContent = "前回の編集を復元しました";
+  if(EMBEDDED_DECK) setPlaying(true);
 
   var stage = $("#stage");
   stage.addEventListener("pointerdown", stagePointerDown);
@@ -2681,6 +2720,7 @@ function init(){
     });
   });
   $("#btnExport").addEventListener("click", downloadDeck);
+  $("#btnStandalone").addEventListener("click", exportStandalone);
   $("#btnImage").addEventListener("click", openImageExport);
   $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
   $("#fileInput").addEventListener("change", function(){
