@@ -2601,7 +2601,8 @@ function exportStandalone(){
       JSON.stringify(deck).replace(/<\//g,"<\\/")+
       ";window.__GS_BG__="+JSON.stringify(bgMap)+";</scr"+"ipt>";
     var html = vals[1].replace(/<script>window\.__GS_DECK__=[\s\S]*?<\/script>/, "");
-    html = html.replace(/<\/body>/, inject+"\n</body>");
+    var bodyEnd = html.lastIndexOf("</bo"+"dy>");
+    if(bodyEnd>=0) html = html.slice(0,bodyEnd)+inject+"\n"+html.slice(bodyEnd);
     var name = (deck.title||"gimmick-deck").replace(/[\\/:*?"<>|]/g,"_") + ".html";
     var blob = new Blob([html], {type:"text/html"});
     var a = document.createElement("a");
