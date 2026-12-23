@@ -230,6 +230,26 @@ body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer
   body.playing #stage{width:min(94vw, calc(100dvh - 340px))}
   #saveState{display:none}
   #rightsNotice{text-align:center; font-size:10px; padding-left:8px; padding-right:8px}
+  /* スマホ最適化: ツールバーは1行横スクロール、ステージを大きく */
+  #toolbar{flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; padding:6px 8px}
+  #toolbar>*{flex-shrink:0}
+  #deckTitle{flex:0 0 130px; font-size:14px; min-height:34px}
+  .tb-group{flex-wrap:nowrap}
+  .btn{min-height:34px; padding:6px 9px}
+  #stage{width:min(96vw, 50dvh)}
+  #stepInfo{padding:0 12px 6px}
+  #stepTitle{font-size:16px; min-height:30px; padding:2px}
+  #stepNote{font-size:13px; min-height:30px; line-height:1.5}
+  #stepsBar{padding:6px 8px}
+  .step-card{width:76px}
+  .step-card svg{height:48px}
+  /* 再生・ビューア: ステージ最大化 */
+  body.playing #rightsNotice{display:none}
+  body.playing #toolbar{padding:4px 8px}
+  body.playing #stage{width:min(97vw, calc(100dvh - 210px))}
+  body.playing #stepInfo{padding-bottom:2px}
+  #playBar{gap:10px; padding-top:4px}
+  #playBar .btn{min-width:84px; padding:9px 12px}
 }
 </style>
 </head>
