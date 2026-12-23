@@ -1330,7 +1330,8 @@ function waymarkXY(w, R){
   var pos = deck.arena.waymarkPos && deck.arena.waymarkPos[w.mark];
   if(pos) return pos;
   var a = w.ang*Math.PI/180, rr = R-2.2;
-  return [Math.cos(a)*rr, Math.sin(a)*rr];
+  /* 初期位置は1mグリッド上に置く（配置スナップとずれないように） */
+  return [Math.round(Math.cos(a)*rr), Math.round(Math.sin(a)*rr)];
 }
 function waymarksSVG(){
   var R = deck.arena.radius, s = "";
@@ -1910,7 +1911,17 @@ function renderProps(){
       propRowHTML(P("compassMode","方角表示","select",{options:[
         {value:"",label:"なし"},{value:"en",label:"NESW"},{value:"jp",label:"東西南北"}]}), a.compassMode||"")+
       '</div>'+
-      '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグで位置を編集できます。</p>'+
+      '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグまたは座標入力で位置を編集できます。</p>'+
+      '<div class="panel-h">マーカー座標</div>'+
+      WAYMARKS.map(function(w){
+        var xy = waymarkXY(w, a.radius);
+        return '<div style="display:flex;align-items:center;gap:6px;padding:2px 0">'+
+          '<span style="flex:0 0 18px;font-weight:700;color:'+w.color+'">'+w.mark+'</span>'+
+          '<label style="color:var(--sub);font-size:12px">X</label>'+
+          '<input type="number" step="0.5" data-waymark-x="'+w.mark+'" value="'+r2(xy[0])+'" style="flex:1;min-width:0">'+
+          '<label style="color:var(--sub);font-size:12px">Y</label>'+
+          '<input type="number" step="0.5" data-waymark-y="'+w.mark+'" value="'+r2(xy[1])+'" style="flex:1;min-width:0"></div>';
+      }).join("")+
       (a.waymarkPos && Object.keys(a.waymarkPos).length
         ? '<button class="btn" id="btnWaymarkReset">マーカー位置をリセット</button>' : "")+
       '<div class="panel-h">レイヤー優先度（上ほど前面）</div>'+
@@ -1923,6 +1934,22 @@ function renderProps(){
       '<div class="panel-h">要素の編集</div>'+
       '<p id="propsEmpty">左のパレットから要素を追加し、フィールド上の要素をクリックすると、ここで色・大きさ・回転などを編集できます。<br><br>'+
       'ショートカット:<br>・Delete: 削除<br>・Ctrl+D: 複製<br>・Ctrl+Z / Ctrl+Y: 戻す/進む<br>・P: ペンツールのON/OFF<br>・矢印キー: 選択要素を移動（再生中はステップ送り）</p>';
+    box.querySelectorAll("[data-waymark-x],[data-waymark-y]").forEach(function(input){
+      input.addEventListener("change", function(){
+        var mark = input.dataset.waymarkX || input.dataset.waymarkY;
+        var wdef = WAYMARKS.filter(function(w){ return w.mark===mark; })[0];
+        if(!wdef) return;
+        var xy = waymarkXY(wdef, deck.arena.radius).slice();
+        var v = Number(input.value);
+        if(!isFinite(v)) return;
+        pushUndo();
+        if(input.dataset.waymarkX) xy[0] = r2(clamp(v,-30,30));
+        else xy[1] = r2(clamp(v,-30,30));
+        if(!deck.arena.waymarkPos) deck.arena.waymarkPos = {};
+        deck.arena.waymarkPos[mark] = xy;
+        renderStage(); renderSteps(); renderProps(); autosave();
+      });
+    });
     box.querySelectorAll("[data-layer-move]").forEach(function(btn){
       btn.addEventListener("click", function(){
         var parts = btn.dataset.layerMove.split(":");
