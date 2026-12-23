@@ -425,10 +425,10 @@ function drawAttackMarker(num){
   return '<defs><filter id="atkGlow" x="-90%" y="-90%" width="280%" height="280%">'+
       '<feGaussianBlur stdDeviation="0.13"/></filter></defs>'+
     '<image x="-1.223" y="-1.065" width="2.459" height="2.681" href="'+ATTACK_MARKER_IMG+'"/>'+
-    upright('<g filter="url(#atkGlow)"><text '+txt+' fill="#ffb300" stroke="#ffb300" stroke-width="0.16">'+
+    '<g filter="url(#atkGlow)"><text '+txt+' fill="#ffb300" stroke="#ffb300" stroke-width="0.16">'+
       esc(String(num))+'</text></g>'+
     '<text '+txt+' fill="#ffffff" style="paint-order:stroke" '+
-    'stroke="rgba(255,176,0,.55)" stroke-width="0.07">'+esc(String(num))+'</text>', 0, 0);
+    'stroke="rgba(255,176,0,.55)" stroke-width="0.07">'+esc(String(num))+'</text>';
 }
 /* バインド／禁止マーカーのフレーム画像（生成モデルで生成し黒背景を透過化したWebP）。
    数字は含めず描画時にテキストで重ねる */
@@ -440,10 +440,10 @@ function markerImage(img,x,y,w,h,num,nx,ny,glow){
   return '<defs><filter id="markerGlow" x="-90%" y="-90%" width="280%" height="280%">'+
       '<feGaussianBlur stdDeviation="0.09"/></filter></defs>'+
     '<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" href="'+img+'"/>'+
-    upright('<g filter="url(#markerGlow)"><text '+txt+' fill="'+glow+'" stroke="'+glow+'" stroke-width="0.12">'+
+    '<g filter="url(#markerGlow)"><text '+txt+' fill="'+glow+'" stroke="'+glow+'" stroke-width="0.12">'+
       esc(String(num))+'</text></g>'+
     '<text '+txt+' fill="#ffffff" style="paint-order:stroke" '+
-    'stroke="'+glow+'" stroke-opacity="0.55" stroke-width="0.05">'+esc(String(num))+'</text>', nx, ny);
+    'stroke="'+glow+'" stroke-opacity="0.55" stroke-width="0.05">'+esc(String(num))+'</text>';
 }
 function drawBindMarker(num){
   /* 紫に光る鎖＋右上の数字 */
@@ -1423,7 +1423,7 @@ function elementSVG(el, interactive){
               interactive ? 'style="pointer-events:none"' : "";
   var body = def.draw(el);
   /* 塔・頭割り・フレア・視線・プレステマーカーは表示回転でも向きを保つ */
-  if(["stack","flare","tower","gaze","marker_shape"].indexOf(el.type)>=0) body = upright(body, 0, 0);
+  if(["stack","flare","tower","gaze","marker_shape","marker_attack","marker_bind","marker_ignore"].indexOf(el.type)>=0) body = upright(body, 0, 0);
   return '<g class="el" '+attrs+' transform="'+t+'">'+hit+body+'</g>';
 }
 /* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
@@ -1927,8 +1927,10 @@ function renderProps(){
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
       propRowHTML(P("compassMode","方角表示","select",{options:[
         {value:"",label:"なし"},{value:"en",label:"NESW"},{value:"jp",label:"東西南北"}]}), a.compassMode||"")+
-      propRowHTML(P("viewRot","表示回転","select",{options:[0,45,90,135,180,225,270,315].map(function(d){
-        return {value:d,label:d+"°"}; })}), viewRot)+
+      '<div class="prop-row"><label>表示回転</label>'+
+      '<button class="btn" data-view-rot="-45" title="左へ45度">⟲ 45°</button>'+
+      '<span style="flex:0 0 44px;text-align:center">'+viewRot+'°</span>'+
+      '<button class="btn" data-view-rot="45" title="右へ45度">45° ⟳</button></div>'+
       '</div>'+
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグまたは座標入力で位置を編集できます。</p>'+
       '<div class="panel-h">マーカー座標</div>'+
@@ -1969,6 +1971,12 @@ function renderProps(){
         renderStage(); renderSteps(); renderProps(); autosave();
       });
     });
+    box.querySelectorAll("[data-view-rot]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        viewRot = ((viewRot + Number(btn.dataset.viewRot))%360+360)%360;
+        renderStage(); renderProps();
+      });
+    });
     box.querySelectorAll("[data-layer-move]").forEach(function(btn){
       btn.addEventListener("click", function(){
         var parts = btn.dataset.layerMove.split(":");
@@ -1986,12 +1994,6 @@ function renderProps(){
       renderStage(); renderSteps(); renderProps(); autosave();
     });
     bindPropInputs(box, function(){ return deck.arena; }, function(key, v){
-      if(key==="viewRot"){
-        delete deck.arena.viewRot;
-        viewRot = Number(v)||0;
-        renderStage();
-        return;
-      }
       if(key==="field"){
         delete deck.arena.field;
         if(v==="square" || v==="circle"){
