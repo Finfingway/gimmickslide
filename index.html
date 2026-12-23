@@ -1423,8 +1423,8 @@ function elementSVG(el, interactive){
   var attrs = interactive && el.type!=="pen" ? 'data-id="'+el.id+'"' :
               interactive ? 'style="pointer-events:none"' : "";
   var body = def.draw(el);
-  /* 塔・頭割り・フレア・視線・プレステマーカーは表示回転でも向きを保つ */
-  if(["stack","flare","tower","gaze","marker_shape","marker_attack","marker_bind","marker_ignore"].indexOf(el.type)>=0) body = upright(body, 0, 0);
+  /* 塔・頭割り・フレア・視線・プレステ・アタック等のマーカーとカスタム画像は表示回転でも向きを保つ */
+  if(["stack","flare","tower","gaze","marker_shape","marker_attack","marker_bind","marker_ignore","image"].indexOf(el.type)>=0) body = upright(body, 0, 0);
   return '<g class="el" '+attrs+' transform="'+t+'">'+hit+body+'</g>';
 }
 /* タッチ用: ハンドルの見た目はそのまま、当たり判定だけ広げる透明円 */
