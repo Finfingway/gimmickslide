@@ -242,7 +242,6 @@ body.playing .edit-only{display:none !important}
   <div class="tb-sep edit-only"></div>
   <div class="tb-group edit-only">
     <button class="btn on" id="btnSnap" title="0.5mグリッドと中心線に吸着">スナップ</button>
-    <button class="btn" id="btnViewRot" title="表示だけを90度回転（座標は変更なし）">⟳ 表示回転</button>
     <button class="btn" id="btnNew">新規</button>
   </div>
   <div class="tb-sep edit-only"></div>
@@ -1023,7 +1022,7 @@ var stepIdx = 0;
 var selId = null;
 var snapOn = true;
 var viewRot = 0;
-var inStageRender = false;   /* 表示だけの回転（0/90/180/270）。座標・保存データには影響しない */
+var inStageRender = false;   /* 表示だけの回転（45度刻み）。座標・保存データには影響しない */
 var playing = false;
 var penMode = false;       // ペンツール使用中は要素ドラッグより描画を優先する
 /* タッチデバイスではハンドル・要素の当たり判定を広げる（見た目は変えない） */
@@ -1928,6 +1927,8 @@ function renderProps(){
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
       propRowHTML(P("compassMode","方角表示","select",{options:[
         {value:"",label:"なし"},{value:"en",label:"NESW"},{value:"jp",label:"東西南北"}]}), a.compassMode||"")+
+      propRowHTML(P("viewRot","表示回転","select",{options:[0,45,90,135,180,225,270,315].map(function(d){
+        return {value:d,label:d+"°"}; })}), viewRot)+
       '</div>'+
       '<p class="pal-hint">フィールドマーカー（ABCD1234）はドラッグまたは座標入力で位置を編集できます。</p>'+
       '<div class="panel-h">マーカー座標</div>'+
@@ -1985,6 +1986,12 @@ function renderProps(){
       renderStage(); renderSteps(); renderProps(); autosave();
     });
     bindPropInputs(box, function(){ return deck.arena; }, function(key, v){
+      if(key==="viewRot"){
+        delete deck.arena.viewRot;
+        viewRot = Number(v)||0;
+        renderStage();
+        return;
+      }
       if(key==="field"){
         delete deck.arena.field;
         if(v==="square" || v==="circle"){
@@ -2442,12 +2449,6 @@ function init(){
 
   $("#btnUndo").addEventListener("click", undo);
   $("#btnRedo").addEventListener("click", redo);
-  $("#btnViewRot").addEventListener("click", function(){
-    viewRot = (viewRot+90)%360;
-    this.textContent = "⟳ 表示回転"+(viewRot?" "+viewRot+"°":"");
-    this.classList.toggle("on", !!viewRot);
-    renderStage();
-  });
   $("#btnSnap").addEventListener("click", function(){
     snapOn = !snapOn;
     this.classList.toggle("on", snapOn);
