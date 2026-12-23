@@ -1824,7 +1824,7 @@ function renderPalette(){
     PALETTE.forEach(function(item,i){
       if(ELEMENT_TYPES[item.type].category!==cat) return;
       if(cat==="デバフ" && DEBUFF_CAT[(item.preset||{}).icon]!==debuffFilter) return;
-      s += '<button class="pal-btn" data-pal="'+i+'" title="クリックで中央に追加／ドラッグで好きな位置へ">'+
+      s += '<button class="pal-btn" data-pal="'+i+'" title="'+esc(item.label)+'">'+
         paletteIcon(item.type,item.preset)+'<span>'+esc(item.label)+'</span></button>';
     });
     s += '</div>';
@@ -1834,7 +1834,7 @@ function renderPalette(){
   if(deck.customElements.length){
     s += '<div class="pal-grid">';
     deck.customElements.forEach(function(c,i){
-      s += '<button class="pal-btn" data-custom="'+i+'" title="クリックで追加／ドラッグで好きな位置へ">'+
+      s += '<button class="pal-btn" data-custom="'+i+'" title="'+esc(c.name)+'">'+
         paletteIcon(c.type,c.props)+'<span>'+esc(c.name)+'</span>'+
         '<span class="del" data-del-custom="'+i+'" title="このカスタム要素を削除">×</span></button>';
     });
