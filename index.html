@@ -2022,9 +2022,9 @@ function renderProps(){
           {value:"top-p4",label:"P4"},{value:"top-p5",label:"P5"},
           {value:"top-p6",label:"P6"}]},
         {group:"絶竜詩",options:[
-          {value:"dsu-p1",label:"P1 教皇庁"},{value:"dsu-p2a",label:"P2 トールダン"},
-          {value:"dsu-p3",label:"P3 ニーズ・邪眼・二天"},{value:"dsu-p4",label:"P4 偽典"},
-          {value:"dsu-p5",label:"P5 最終"}]}]}), a.background || a.shape)+
+          {value:"dsu-p1",label:"教皇庁"},{value:"dsu-p2a",label:"トールダン"},
+          {value:"dsu-p3",label:"ニーズ・邪眼・二天"},{value:"dsu-p4",label:"偽典"},
+          {value:"dsu-p5",label:"最終"}]}]}), a.background || a.shape)+
       propRowHTML(P("radius","半径/半辺(m)","range",{min:10,max:24,step:1}), a.radius)+
       propRowHTML(P("waymarkOpacity","マーカー不透明度","range",{min:0,max:1,step:0.05}), a.waymarkOpacity==null?0.88:a.waymarkOpacity)+
       propRowHTML(P("compassMode","方角表示","select",{options:[
