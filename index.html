@@ -602,15 +602,22 @@ var ELEMENT_TYPES = {
 
   player: {
     label:"プレイヤー", category:"ユニット",
-    defaults:{role:"D1", color:"#e85d5d", label:""},
+    defaults:{role:"D1", color:"#e85d5d", label:"", debuff:-1, debuffStack:0, debuffSeconds:0},
     props:[ P("role","ロール","select",{options:ROLES.map(function(r){return{value:r,label:r};})}),
-            P_COLOR, P_LABEL ],
+            P_COLOR, P_LABEL,
+            P("debuff","デバフ","select",{options:[{value:-1,label:"なし"}].concat(
+              DEBUFF_NAMES.map(function(n,i){return{value:i,label:n};}))}),
+            P("debuffStack","スタック数","range",{min:0,max:3,step:1}),
+            P("debuffSeconds","秒数（0で非表示）","range",{min:0,max:99,step:1}) ],
     radius:function(){return 1.1;},
     draw:function(el){
       var txt = el.label || el.role;
       return '<circle r="1" fill="'+el.color+'" stroke="rgba(255,255,255,.75)" stroke-width="0.1"/>'+
         '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="rgba(255,255,255,.8)"/>'+
-        centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05);
+        centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05)+
+        (el.debuff!=null && el.debuff>=0
+          ? '<g transform="translate(1.2,-1.2) scale(0.8)">'+
+            drawDebuff(el.debuff, el.debuffStack, el.debuffSeconds)+'</g>' : "");
     }
   },
   boss: {
@@ -2035,6 +2042,22 @@ function addElementAt(type, preset, x, y){
   renderStage(); renderSteps(); renderProps(); autosave();
   return el;
 }
+/* デバフをプレイヤーに重ねて離すと引っ付く */
+function tryAttachDebuff(el){
+  if(!el || el.type!=="debuff") return false;
+  var best=null, bestD=2.2;
+  curStep().elements.forEach(function(o){
+    if(o.type!=="player") return;
+    var d=Math.hypot(o.x-el.x,o.y-el.y);
+    if(d<bestD){ bestD=d; best=o; }
+  });
+  if(!best) return false;
+  best.debuff = el.icon; best.debuffStack = el.stack||0; best.debuffSeconds = el.seconds||0;
+  curStep().elements = curStep().elements.filter(function(o){ return o!==el; });
+  selId = best.id;
+  toast("デバフを"+(best.label||best.role)+"に付けました");
+  return true;
+}
 function attachPaletteDrag(btn, getItem){
   btn.addEventListener("pointerdown", function(ev){
     if(ev.button!==undefined && ev.button!==0) return;
@@ -2054,7 +2077,8 @@ function attachPaletteDrag(btn, getItem){
       var item = getItem(); if(!item) return;
       var p = clientToStage(e.clientX,e.clientY);
       if(moved && p.inside){
-        addElementAt(item.type, item.preset, p.x, p.y);
+        var added = addElementAt(item.type, item.preset, p.x, p.y);
+        if(tryAttachDebuff(added)){ renderStage(); renderSteps(); renderProps(); autosave(); }
       }else if(!moved){
         /* クリック設置は常に原点 (0,0) */
         addElementAt(item.type, item.preset, 0, 0);
@@ -2447,6 +2471,7 @@ function stagePointerMove(ev){
 function stagePointerUp(){
   if(!drag) return;
   var wasMove = (drag.mode==="move" || drag.mode==="waymark") && !drag.moved;
+  if(drag.mode==="move" && drag.moved) tryAttachDebuff(findEl(drag.id));
   drag = null;
   if(wasMove){ undoStack.pop(); syncUndoBtns(); }  /* クリックだけなら履歴に残さない */
   renderStage(); renderSteps(); renderProps(); autosave(); syncUndoBtns();
