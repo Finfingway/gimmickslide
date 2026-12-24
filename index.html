@@ -463,12 +463,12 @@ function groundCircle(r,color,fillOpacity){
   return '<circle r="'+r2(r)+'" fill="'+color+'" fill-opacity="'+(fillOpacity==null?0.1:fillOpacity)+'"/>'+
     '<circle r="'+r2(r)+'" fill="none" stroke="'+color+'" stroke-opacity="0.9" stroke-width="0.16"/>';
 }
-function targetCircle(r,color,label,labelSize){
+function targetCircle(r,color,label,labelSize,el){
   /* 敵の足元のターゲットサークル＋正面の突起 */
   var s='<circle r="'+r+'" fill="rgba(22,18,20,.66)" stroke="#b85550" stroke-width="0.14"/>'+
     '<circle r="'+r2(r*0.86)+'" fill="'+color+'" fill-opacity="0.3" stroke="rgba(255,255,255,.28)" stroke-width="0.05"/>'+
     '<path d="M0 '+r2(-r-0.92)+' L'+r2(Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' L'+r2(-Math.min(0.72,r*0.34))+' '+r2(-r+0.08)+' Z" fill="#b85550" stroke="rgba(0,0,0,.4)" stroke-width="0.05" stroke-linejoin="round"/>';
-  if(label) s+=centerText(label,labelSize||Math.min(1.15,r*0.55),"#fff");
+  if(label) s+=counterRot(el, centerText(label,labelSize||Math.min(1.15,r*0.55),"#fff"));
   return s;
 }
 function drawWaymark(mark,color){
@@ -488,6 +488,10 @@ function drawWaymark(mark,color){
 function upright(svg, x, y){
   if(!inStageRender || !viewRot) return svg;
   return '<g transform="rotate('+(-viewRot)+' '+x+' '+y+')">'+svg+'</g>';
+}
+function counterRot(el, svg){
+  var r = el && el.rotation;
+  return r ? '<g transform="rotate('+(-r)+')">'+svg+'</g>' : svg;
 }
 function centerText(txt,size,fill,dy){
   return upright('<text x="0" y="'+(dy||0)+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+
@@ -637,7 +641,7 @@ var ELEMENT_TYPES = {
       var txt = el.label || el.role;
       return '<circle r="1" fill="'+el.color+'" stroke="rgba(255,255,255,.75)" stroke-width="0.1"/>'+
         '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="rgba(255,255,255,.8)"/>'+
-        centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05)+
+        counterRot(el, centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05))+
         playerDebuffs(el).map(function(db,i){
           return '<g transform="translate('+r2(1.55+i*1.6)+',-1.55)">'+
             drawDebuff(db.icon, db.stack, db.seconds)+'</g>';
@@ -649,14 +653,14 @@ var ELEMENT_TYPES = {
     defaults:{color:"#8b5cf6", label:"BOSS", r:2.2},
     props:[ P("r","半径(m)","range",{min:0.8,max:6,step:0.1}), P_COLOR, P_LABEL ],
     radius:function(el){return el.r+1;},
-    draw:function(el){ return targetCircle(el.r,el.color,el.label||"",Math.min(1.15,el.r*0.55)); }
+    draw:function(el){ return targetCircle(el.r,el.color,el.label||"",Math.min(1.15,el.r*0.55),el); }
   },
   enemy: {
     label:"敵・雑魚", category:"ユニット",
     defaults:{color:"#b45309", label:"", r:1.3},
     props:[ P("r","半径(m)","range",{min:0.5,max:4,step:0.1}), P_COLOR, P_LABEL ],
     radius:function(el){return el.r+0.9;},
-    draw:function(el){ return targetCircle(el.r,el.color,el.label||"",0.85); }
+    draw:function(el){ return targetCircle(el.r,el.color,el.label||"",0.85,el); }
   },
 
   aoe_circle: {
