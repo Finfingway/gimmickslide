@@ -2713,20 +2713,19 @@ function openImageExport(){
     var list = $("#imgExportList");
     list.innerHTML = "<p>生成中…</p>";
     var base = (deck.title||"gimmickslide").replace(/[\\/:*?"<>|]/g,"_");
-    var done = 0, html = "";
+    var done = 0, parts = [];
     function run(bgHref){
-    indices.forEach(function(idx){
+    indices.forEach(function(idx, pos){
       svgToPngDataUrl(stepImageSVG(deck.steps[idx], idx, bgHref), function(dataUrl){
-        done++;
         if(dataUrl){
           var name = base + "-step" + (idx+1) + ".png";
-          html += '<div class="export-item"><img class="export-img" src="'+dataUrl+
+          parts[pos] = '<div class="export-item"><img class="export-img" src="'+dataUrl+
             '" alt="ステップ'+(idx+1)+'の画像">'+
             '<a class="btn" href="'+dataUrl+'" download="'+esc(name)+'">ステップ'+(idx+1)+'を保存</a></div>';
         }else{
-          html += "<p>ステップ"+(idx+1)+"の生成に失敗しました。</p>";
+          parts[pos] = "<p>ステップ"+(idx+1)+"の生成に失敗しました。</p>";
         }
-        if(done === indices.length) list.innerHTML = html;
+        if(++done === indices.length) list.innerHTML = parts.join("");
       });
     });
     }
