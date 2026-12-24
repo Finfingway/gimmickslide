@@ -2705,7 +2705,8 @@ function openImageExport(){
     '<p>ステップをPNG画像にします。スマホでは画像を長押しで保存できます。</p>'+
     '<div class="modal-btns" style="justify-content:flex-start">'+
     '<button class="btn primary" id="btnImgOne">このステップ</button>'+
-    '<button class="btn" id="btnImgAll">全ステップ（'+deck.steps.length+'枚）</button></div>'+
+    '<button class="btn" id="btnImgAll">全ステップ（'+deck.steps.length+'枚）</button>'+
+    '<button class="btn" id="btnImgCombined">全ステップをまとめて保存</button></div>'+
     '<div id="imgExportList"></div>'+
     '<div class="modal-btns"><button class="btn" data-close>閉じる</button></div>');
   function generate(indices){
@@ -2748,6 +2749,49 @@ function openImageExport(){
   $("#btnImgOne").addEventListener("click", function(){ generate([stepIdx]); });
   $("#btnImgAll").addEventListener("click", function(){
     generate(deck.steps.map(function(_,i){ return i; }));
+  });
+  $("#btnImgCombined").addEventListener("click", function(){
+    var list = $("#imgExportList");
+    list.innerHTML = "<p>生成中…</p>";
+    var base = (deck.title||"gimmickslide").replace(/[\\/:*?"<>|]/g,"_");
+    function run(bgHref){
+      var results = [], done = 0;
+      deck.steps.forEach(function(step,i){
+        svgToPngDataUrl(stepImageSVG(step,i,bgHref), function(dataUrl){
+          results[i] = dataUrl;
+          if(++done !== deck.steps.length) return;
+          var html = "", delay = 0;
+          results.forEach(function(dataUrl,i){
+            if(!dataUrl){ html += "<p>ステップ"+(i+1)+"の生成に失敗しました。</p>"; return; }
+            var name = base + "-step" + (i+1) + ".png";
+            html += '<div class="export-item"><img class="export-img" src="'+dataUrl+
+              '" alt="ステップ'+(i+1)+'の画像"><a class="btn" href="'+dataUrl+
+              '" download="'+esc(name)+'">ステップ'+(i+1)+'を保存</a></div>';
+            setTimeout(function(){
+              var a = document.createElement("a");
+              a.href = dataUrl; a.download = name;
+              document.body.appendChild(a); a.click(); a.remove();
+            }, delay);
+            delay += 400;
+          });
+          list.innerHTML = html;
+          toast(deck.steps.length+"枚の保存を開始しました");
+        });
+      });
+    }
+    var bg = deck.arena.background;
+    if(bg && EMBEDDED_BG[bg]) run(EMBEDDED_BG[bg]);
+    else if(bg && window.fetch){
+      fetch("arena/"+bg+".webp").then(function(r){
+        if(!r.ok) throw new Error("bg fetch failed");
+        return r.blob();
+      }).then(function(blob){
+        var fr = new FileReader();
+        fr.onload = function(){ run(fr.result); };
+        fr.onerror = function(){ run(null); };
+        fr.readAsDataURL(blob);
+      }).catch(function(){ run(null); });
+    }else run(null);
   });
   generate([stepIdx]);
 }
