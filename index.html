@@ -642,10 +642,10 @@ var ELEMENT_TYPES = {
       return '<circle r="1" fill="'+el.color+'" stroke="rgba(255,255,255,.75)" stroke-width="0.1"/>'+
         '<path d="M0 -1.35 L0.34 -0.95 L-0.34 -0.95 Z" fill="rgba(255,255,255,.8)"/>'+
         counterRot(el, centerText(txt, txt.length>2?0.78:0.95, "#fff", 0.05))+
-        playerDebuffs(el).map(function(db,i){
+        counterRot(el, upright(playerDebuffs(el).map(function(db,i){
           return '<g transform="translate('+r2(1.55+i*1.6)+',-1.55)">'+
             drawDebuff(db.icon, db.stack, db.seconds)+'</g>';
-        }).join("");
+        }).join(""), 0, 0));
     }
   },
   boss: {
