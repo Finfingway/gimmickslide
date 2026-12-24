@@ -162,7 +162,7 @@ body.playing #playBar{display:flex}
 body.playing #stage{cursor:default}
 body.playing #stepTitle,body.playing #stepNote{pointer-events:none}
 body.playing .edit-only{display:none !important}
-body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer #btnExport,body.viewer #btnImage,body.viewer #btnStandalone,body.viewer #saveState{display:none !important}
+body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer #btnExport,body.viewer #btnImage,body.viewer #btnStandalone,body.viewer #btnShare,body.viewer #saveState{display:none !important}
 
 /* ---------- modal / toast ---------- */
 #modalBack{
@@ -272,6 +272,7 @@ body.viewer #btnPlay,body.viewer #btnExitPlay,body.viewer #btnImport,body.viewer
     <button class="btn" id="btnExport">エクスポート</button>
     <button class="btn" id="btnImage">画像書き出し</button>
     <button class="btn" id="btnStandalone">HTML書き出し</button>
+    <button class="btn" id="btnShare">URL共有</button>
     <button class="btn" id="btnHelp">使い方</button>
   </div>
   <button class="btn primary" id="btnPlay">▶ 再生</button>
@@ -1958,7 +1959,8 @@ function renderPalette(){
     '<span class="val" id="penWidth_val">'+penWidth+'</span></div>'+
     (penMode ? '<button class="btn" id="btnPenClear" title="このステップのペン書きを全消去">ペン書きを全消去</button>' : "")+
     '</div>'+
-    (penMode ? '<p class="pal-hint">ペン使用中: ドラッグで描画。戻す／進むはペン書きのみ。Escで終了。</p>' : "");
+    (penMode ? '<p class="pal-hint">ペン使用中: ドラッグで描画。戻す／進むはペン書きのみ。Escで終了。</p>' : "")+
+    '<button class="btn" id="btnParty8" style="width:100%;margin-top:6px" title="8人を基本散開位置に配置">8人散開配置</button>';
   cats.forEach(function(cat){
     s += '<div class="panel-h">'+esc(cat)+'</div>';
     if(cat==="デバフ"){
@@ -1992,6 +1994,20 @@ function renderPalette(){
   s += '<p class="pal-hint">クリックで中央に追加、フィールドへドラッグでも配置できます。配置後はドラッグ移動、黄色ハンドルで回転、青ハンドルで拡縮、赤い×で削除。</p>';
   pal.innerHTML = s;
   $("#btnPen").addEventListener("click", function(){ setPenMode(!penMode); });
+  $("#btnParty8").addEventListener("click", function(){
+    pushUndo();
+    var R = 13.5, order = ["MT","D4","H2","D2","ST","D1","H1","D3"];
+    order.forEach(function(role,i){
+      var ang = (-90 + i*45) * Math.PI/180;
+      var el = makeElement("player", {role:role, color:ROLE_COLORS[role]},
+        Math.round(Math.cos(ang)*R*2)/2, Math.round(Math.sin(ang)*R*2)/2);
+      el.rotation = 0;
+      curStep().elements.push(el);
+    });
+    selId = null;
+    renderStage(); renderSteps(); renderProps(); autosave();
+    toast("8人を基本散開位置に配置しました");
+  });
   if($("#debuffFilter")) $("#debuffFilter").addEventListener("change", function(){
     debuffFilter = this.value; renderPalette();
   });
@@ -2628,6 +2644,47 @@ function exportStandalone(){
     toast("「"+name+"」をダウンロードしました");
   });
 }
+/* URL共有: デッキJSONをgzip圧縮してURLハッシュに埋め込む */
+function b64urlEncode(bytes){
+  var s=""; bytes.forEach(function(b){ s+=String.fromCharCode(b); });
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDecode(str){
+  str = str.replace(/-/g,"+").replace(/_/g,"/");
+  while(str.length%4) str += "=";
+  var bin = atob(str), bytes = new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function shareURL(){
+  var json = JSON.stringify(deck);
+  function done(url){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(function(){
+        toast("共有URLをコピーしました（"+url.length+"文字）");
+      }).catch(function(){ prompt("共有URL", url); });
+    }else prompt("共有URL", url);
+  }
+  if(window.CompressionStream){
+    var stream = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
+    new Response(stream).arrayBuffer().then(function(buf){
+      done(location.origin+location.pathname+"#d="+b64urlEncode(new Uint8Array(buf)));
+    }).catch(function(){ toast("URL生成に失敗しました"); });
+  }else{
+    done(location.origin+location.pathname+"#r="+b64urlEncode(new TextEncoder().encode(json)));
+  }
+}
+function loadFromHash(){
+  var m = location.hash.match(/^#([dr])=([A-Za-z0-9_-]+)$/);
+  if(!m) return Promise.resolve(null);
+  try{
+    var bytes = b64urlDecode(m[2]);
+    if(m[1]==="r") return Promise.resolve(JSON.parse(new TextDecoder().decode(bytes)));
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).text().then(function(t){ return JSON.parse(t); })
+      .catch(function(){ return null; });
+  }catch(e){ return Promise.resolve(null); }
+}
 function importFile(file){
   if(!file) return;
   var reader = new FileReader();
@@ -2821,6 +2878,20 @@ function setPlaying(on){
 }
 
 function init(){
+  loadFromHash().then(function(hashDeck){
+    if(hashDeck && !EMBEDDED_DECK){
+      try{
+        deck = normalizeDeck(hashDeck); stepIdx = 0; selId = null;
+        document.body.classList.add("viewer");
+        renderAll(); setPlaying(true);
+        toast("共有デッキを開きました");
+        return;
+      }catch(e){}
+    }
+    initMain();
+  });
+}
+function initMain(){
   if(EMBEDDED_DECK){
     try{ deck = normalizeDeck(clone(EMBEDDED_DECK)); }catch(e){ deck = blankDeck(); }
     stepIdx = 0;
@@ -2876,6 +2947,7 @@ function init(){
   $("#btnExport").addEventListener("click", downloadDeck);
   $("#btnImage").addEventListener("click", openImageExport);
   $("#btnStandalone").addEventListener("click", exportStandalone);
+  $("#btnShare").addEventListener("click", shareURL);
   $("#btnImport").addEventListener("click", function(){ $("#fileInput").click(); });
   $("#fileInput").addEventListener("change", function(){
     importFile(this.files[0]); this.value="";
